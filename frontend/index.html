@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DNS Lookup and Analysis Tool</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <header class="site-header">
+        <div class="container">
+            <h1>DNS Lookup and Analysis Tool</h1>
+            <p class="subtitle">Computer Networks Project &mdash; Initial Setup</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="card" aria-labelledby="lookup-heading">
+            <h2 id="lookup-heading">DNS Query (Coming Soon)</h2>
+            <form id="lookup-form" class="lookup-form">
+                <div class="form-group">
+                    <label for="domain-input">Domain Name</label>
+                    <input
+                        id="domain-input"
+                        name="domain"
+                        type="text"
+                        placeholder="example.com"
+                        required
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="record-type-select">Record Type</label>
+                    <select id="record-type-select" name="record_type">
+                        <option value="A">A</option>
+                        <option value="AAAA">AAAA</option>
+                        <option value="MX">MX</option>
+                        <option value="NS">NS</option>
+                        <option value="TXT">TXT</option>
+                        <option value="CNAME">CNAME</option>
+                        <option value="SOA">SOA</option>
+                    </select>
+                </div>
+
+                <button type="submit">Run Lookup</button>
+            </form>
+            <p id="status-message" class="status-message" role="status"></p>
+        </section>
+
+        <section class="card" aria-labelledby="results-heading">
+            <h2 id="results-heading">Results &amp; Analysis</h2>
+            <p class="placeholder-text">
+                DNS query results, TTL analysis, resolver comparisons, and lookup history will appear here once implemented.
+            </p>
+        </section>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
