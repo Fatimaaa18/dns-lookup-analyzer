@@ -184,3 +184,324 @@ class TestLookupEndpoint:
         assert data["analysis"]["status"] == "error"
         assert data["analysis"]["error_code"] == expected_code
         assert len(data["analysis"]["notes"]) >= 1
+
+
+class TestCompareEndpoint:
+    """Tests for POST /api/compare."""
+
+    def test_successful_comparison_with_default_resolvers(self, client):
+        expected_result = {
+            "status": "success",
+            "query": {
+                "domain": "example.com",
+                "record_type": "MX",
+                "resolvers": ["1.1.1.1", "8.8.8.8", "9.9.9.9"],
+                "timeout": 5.0,
+            },
+            "results": [
+                {
+                    "name": "Cloudflare",
+                    "resolver": "1.1.1.1",
+                    "status": "success",
+                    "response_time_ms": 12.1,
+                    "ttl": 3600,
+                    "record_count": 1,
+                    "records": [{"type": "MX", "value": "10 mail.example.com", "ttl": 3600}],
+                    "error": None,
+                },
+                {
+                    "name": "Google",
+                    "resolver": "8.8.8.8",
+                    "status": "success",
+                    "response_time_ms": 20.5,
+                    "ttl": 3600,
+                    "record_count": 1,
+                    "records": [{"type": "MX", "value": "10 mail.example.com", "ttl": 3600}],
+                    "error": None,
+                },
+                {
+                    "name": "Quad9",
+                    "resolver": "9.9.9.9",
+                    "status": "success",
+                    "response_time_ms": 17.8,
+                    "ttl": 3600,
+                    "record_count": 1,
+                    "records": [{"type": "MX", "value": "10 mail.example.com", "ttl": 3600}],
+                    "error": None,
+                },
+            ],
+            "summary": {
+                "total_resolvers": 3,
+                "successful_resolvers": 3,
+                "failed_resolvers": 0,
+                "consistent_answers": True,
+                "fastest_resolver": "1.1.1.1",
+            },
+        }
+
+        with patch("backend.routes.analysis_routes.compare_resolvers", return_value=expected_result) as mock_compare:
+            response = client.post("/api/compare", json={"domain": "example.com", "record_type": "MX"})
+
+        mock_compare.assert_called_once_with(
+            domain="example.com",
+            record_type="MX",
+            resolvers=None,
+            timeout=5.0,
+        )
+        assert response.status_code == 200
+        assert response.get_json() == expected_result
+
+    def test_custom_resolver_list_and_timeout(self, client):
+        expected_result = {
+            "status": "success",
+            "query": {
+                "domain": "example.com",
+                "record_type": "AAAA",
+                "resolvers": ["1.1.1.1", "8.8.4.4"],
+                "timeout": 2.5,
+            },
+            "results": [
+                {
+                    "name": "Cloudflare",
+                    "resolver": "1.1.1.1",
+                    "status": "success",
+                    "response_time_ms": 10.0,
+                    "ttl": 300,
+                    "record_count": 1,
+                    "records": [{"type": "AAAA", "value": "2001:db8::1", "ttl": 300}],
+                    "error": None,
+                },
+                {
+                    "name": "Custom (8.8.4.4)",
+                    "resolver": "8.8.4.4",
+                    "status": "success",
+                    "response_time_ms": 15.0,
+                    "ttl": 300,
+                    "record_count": 1,
+                    "records": [{"type": "AAAA", "value": "2001:db8::1", "ttl": 300}],
+                    "error": None,
+                },
+            ],
+            "summary": {
+                "total_resolvers": 2,
+                "successful_resolvers": 2,
+                "failed_resolvers": 0,
+                "consistent_answers": True,
+                "fastest_resolver": "1.1.1.1",
+            },
+        }
+
+        with patch("backend.routes.analysis_routes.compare_resolvers", return_value=expected_result) as mock_compare:
+            response = client.post(
+                "/api/compare",
+                json={
+                    "domain": "example.com",
+                    "record_type": "AAAA",
+                    "resolvers": ["1.1.1.1", "8.8.4.4"],
+                    "timeout": 2.5,
+                },
+            )
+
+        mock_compare.assert_called_once_with(
+            domain="example.com",
+            record_type="AAAA",
+            resolvers=["1.1.1.1", "8.8.4.4"],
+            timeout=2.5,
+        )
+        assert response.status_code == 200
+        assert response.get_json() == expected_result
+
+    def test_missing_or_null_record_type_defaults_to_a_and_uses_app_timeout(self):
+        app = create_app({"TESTING": True, "DNS_TIMEOUT": 3.5})
+        custom_client = app.test_client()
+        expected_result = {
+            "status": "success",
+            "query": {"domain": "example.com", "record_type": "A", "resolvers": ["1.1.1.1"], "timeout": 3.5},
+            "results": [],
+            "summary": {
+                "total_resolvers": 0,
+                "successful_resolvers": 0,
+                "failed_resolvers": 0,
+                "consistent_answers": False,
+                "fastest_resolver": None,
+            },
+        }
+
+        with patch("backend.routes.analysis_routes.compare_resolvers", return_value=expected_result) as mock_compare:
+            res_omitted = custom_client.post("/api/compare", json={"domain": "example.com"})
+            res_null_type = custom_client.post("/api/compare", json={"domain": "example.com", "record_type": None})
+            res_null_timeout = custom_client.post("/api/compare", json={"domain": "example.com", "timeout": None})
+
+        assert res_omitted.status_code == 200
+        assert res_null_type.status_code == 200
+        assert res_null_timeout.status_code == 200
+        assert mock_compare.call_count == 3
+        mock_compare.assert_called_with(
+            domain="example.com",
+            record_type="A",
+            resolvers=None,
+            timeout=3.5,
+        )
+
+    def test_invalid_json_and_non_object_bodies_return_400(self, client):
+        with patch("backend.routes.analysis_routes.compare_resolvers") as mock_compare:
+            res_malformed = client.post("/api/compare", data="{invalid-json", content_type="application/json")
+            res_list = client.post("/api/compare", json=["example.com"])
+            res_string = client.post("/api/compare", json="example.com")
+            res_empty = client.post("/api/compare", data="", content_type="application/json")
+
+        mock_compare.assert_not_called()
+        for res in (res_malformed, res_list, res_string, res_empty):
+            assert res.status_code == 400
+            data = res.get_json()
+            assert data["status"] == "error"
+            assert isinstance(data["message"], str) and len(data["message"]) > 0
+
+    @pytest.mark.parametrize("payload", [{}, {"record_type": "A"}, {"domain": None}])
+    def test_missing_domain_returns_400_without_calling_compare_resolvers(self, client, payload):
+        with patch("backend.routes.analysis_routes.compare_resolvers") as mock_compare:
+            response = client.post("/api/compare", json=payload)
+
+        mock_compare.assert_not_called()
+        assert response.status_code == 400
+        data = response.get_json()
+        assert data["status"] == "error"
+        assert "domain" in data["message"].lower()
+
+    @pytest.mark.parametrize(
+        ("payload", "error_msg"),
+        [
+            ({"domain": "invalid"}, "Invalid domain name: 'invalid'."),
+            ({"domain": ""}, "Domain name must not be empty."),
+            ({"domain": "example.com", "record_type": "PTR"}, "Unsupported record type: 'PTR'."),
+            ({"domain": "example.com", "resolvers": []}, "Resolvers must be a non-empty list."),
+            ({"domain": "example.com", "resolvers": ["bad-ip"]}, "Invalid resolver IP address: 'bad-ip'."),
+            ({"domain": "example.com", "timeout": -1}, "Timeout must be greater than zero."),
+        ],
+    )
+    def test_invalid_inputs_raising_value_error_return_400(self, client, payload, error_msg):
+        with patch("backend.routes.analysis_routes.compare_resolvers", side_effect=ValueError(error_msg)) as mock_compare:
+            response = client.post("/api/compare", json=payload)
+
+        mock_compare.assert_called_once()
+        assert response.status_code == 400
+        assert response.get_json() == {
+            "status": "error",
+            "message": error_msg,
+        }
+
+    def test_partial_resolver_failure_returns_200_with_all_results(self, client):
+        partial_result = {
+            "status": "success",
+            "query": {
+                "domain": "example.com",
+                "record_type": "A",
+                "resolvers": ["1.1.1.1", "8.8.8.8", "9.9.9.9"],
+                "timeout": 5.0,
+            },
+            "results": [
+                {
+                    "name": "Cloudflare",
+                    "resolver": "1.1.1.1",
+                    "status": "error",
+                    "response_time_ms": 5000.0,
+                    "ttl": None,
+                    "record_count": 0,
+                    "records": [],
+                    "error": {"code": "TIMEOUT", "message": "Timed out."},
+                },
+                {
+                    "name": "Google",
+                    "resolver": "8.8.8.8",
+                    "status": "success",
+                    "response_time_ms": 21.0,
+                    "ttl": 300,
+                    "record_count": 1,
+                    "records": [{"type": "A", "value": "192.0.2.1", "ttl": 300}],
+                    "error": None,
+                },
+                {
+                    "name": "Quad9",
+                    "resolver": "9.9.9.9",
+                    "status": "success",
+                    "response_time_ms": 14.0,
+                    "ttl": 300,
+                    "record_count": 1,
+                    "records": [{"type": "A", "value": "192.0.2.1", "ttl": 300}],
+                    "error": None,
+                },
+            ],
+            "summary": {
+                "total_resolvers": 3,
+                "successful_resolvers": 2,
+                "failed_resolvers": 1,
+                "consistent_answers": False,
+                "fastest_resolver": "9.9.9.9",
+            },
+        }
+
+        with patch("backend.routes.analysis_routes.compare_resolvers", return_value=partial_result) as mock_compare:
+            response = client.post("/api/compare", json={"domain": "example.com"})
+
+        mock_compare.assert_called_once()
+        assert response.status_code == 200
+        assert response.get_json() == partial_result
+
+    def test_all_resolvers_failing_returns_200_with_error_status_payload(self, client):
+        all_failed_result = {
+            "status": "error",
+            "query": {
+                "domain": "missing.example",
+                "record_type": "A",
+                "resolvers": ["1.1.1.1", "8.8.8.8", "9.9.9.9"],
+                "timeout": 5.0,
+            },
+            "results": [
+                {
+                    "name": "Cloudflare",
+                    "resolver": "1.1.1.1",
+                    "status": "error",
+                    "response_time_ms": 11.0,
+                    "ttl": None,
+                    "record_count": 0,
+                    "records": [],
+                    "error": {"code": "NXDOMAIN", "message": "Domain does not exist."},
+                },
+                {
+                    "name": "Google",
+                    "resolver": "8.8.8.8",
+                    "status": "error",
+                    "response_time_ms": 12.0,
+                    "ttl": None,
+                    "record_count": 0,
+                    "records": [],
+                    "error": {"code": "NXDOMAIN", "message": "Domain does not exist."},
+                },
+                {
+                    "name": "Quad9",
+                    "resolver": "9.9.9.9",
+                    "status": "error",
+                    "response_time_ms": 13.0,
+                    "ttl": None,
+                    "record_count": 0,
+                    "records": [],
+                    "error": {"code": "NXDOMAIN", "message": "Domain does not exist."},
+                },
+            ],
+            "summary": {
+                "total_resolvers": 3,
+                "successful_resolvers": 0,
+                "failed_resolvers": 3,
+                "consistent_answers": False,
+                "fastest_resolver": None,
+            },
+        }
+
+        with patch("backend.routes.analysis_routes.compare_resolvers", return_value=all_failed_result) as mock_compare:
+            response = client.post("/api/compare", json={"domain": "missing.example"})
+
+        mock_compare.assert_called_once()
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data == all_failed_result
+        assert data["status"] == "error"
