@@ -257,3 +257,30 @@ test('copy feedback preserves accessible names and destroy clears feedback timer
   motion.acknowledgeCopy(button);
   assert.equal(timers.size, 0);
 });
+
+test('lookup result reveal starts readable and staggers only presentation', t => {
+  const {motion}=environment(t);
+  const result=new Element(), row=new Element(['reveal-row']);result.nodes=[row];
+  motion.viewChanged(result,{lookupResponse:true});
+  assert.equal(result.animations[0].keyframes[0].opacity,.94);
+  assert.equal(row.animations[0].keyframes[0].opacity,.9);
+  assert.equal(result.animations[0].options.duration,260);
+  assert.equal(row.animations[0].options.duration,290);
+});
+
+test('returned DNS failure skips lookup result entrance', t => {
+  const {motion}=environment(t);
+  const result=new Element(), row=new Element(['reveal-row']);result.nodes=[row];
+  motion.viewChanged(result,{lookupResponse:true,immediate:true});
+  assert.equal(result.animations.length,0);assert.equal(row.animations.length,0);
+  motion.refresh(result);assert.equal(row.animations.length,0);
+});
+
+test('navigating away interrupts outstanding lookup-specific row reveals', t => {
+  const {motion}=environment(t);
+  const result=new Element(), row=new Element(['reveal-row']); result.nodes=[row];
+  motion.viewChanged(result,{lookupResponse:true});
+  motion.viewChanged(new Element());
+  assert.equal(result.animations[0].state,'cancelled');
+  assert.equal(row.animations[0].state,'cancelled');
+});

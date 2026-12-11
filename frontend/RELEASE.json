@@ -1,67 +1,65 @@
 {
-  "phase": 2,
-  "refinement": "final visual and motion polish",
-  "frontend_version": "2.0.2",
-  "verified_date": "2026-12-10",
-  "deployment": {
-    "id": "appgdep_6b1ad4472ab0819183534a11e6586b10",
-    "project_id": "appgprj_6b19739f2500819181b052928791f2ca",
-    "title": "DNS Atlas",
-    "version_id": "appgprj_6b19739f2500819181b052928791f2ca~appgver_6eaf90d2c444819184d9f1f47b6790ad",
-    "type": "publish",
-    "status": "succeeded",
-    "url": "https://dns-atlas-beyond-domain.abubakar-sha-1198.chatgpt.site",
-    "has_mcp": false,
-    "screenshot_asset_pointer": null,
-    "provider_deployment_id": "release---6b19787acf04819181434e0ccf0b9e1c",
-    "failure_message": null,
-    "env_set_revision": 0,
-    "updated_at": "2026-12-10T16:33:26.107687+00:00",
-    "source_commit": "90c71d0f9d7835cbeb9f5c58e693657a1d7ce34e",
-    "audience": "existing owner-private audience preserved"
+  "frontend_version": "3.6.0",
+  "edition": "Copper Edition",
+  "phase": "Live ALL records",
+  "date": "2026-12-11",
+  "source_snapshot": {
+    "file": "dns-atlas-3.5.0-integrated-source(1).zip",
+    "sha256": "37db654b0d848654d39ef39af82384a7964ead05092fe2217b201ff6d79cbdaf"
   },
-  "previous_deployment": {
-    "id": "appgdep_6b1989c1854c8191a7357bd09f435c84",
-    "project_id": "appgprj_6b19739f2500819181b052928791f2ca",
-    "title": "DNS Atlas",
-    "version_id": "appgprj_6b19739f2500819181b052928791f2ca~appgver_363512b887748191ae75f8abfbd6ab70",
-    "type": "publish",
-    "status": "succeeded",
-    "url": "https://dns-atlas-beyond-domain.abubakar-sha-1198.chatgpt.site",
-    "has_mcp": false,
-    "screenshot_asset_pointer": null,
-    "provider_deployment_id": "release---6b19787acf04819181434e0ccf0b9e1c",
-    "failure_message": null,
-    "env_set_revision": 0,
-    "updated_at": "2026-12-09T17:03:11.820132+00:00",
-    "source_commit": "613fe3cdab43a14f74bb699ba556260e4b3cbd12",
-    "audience": "existing owner-private audience preserved"
+  "backend_code_changed": false,
+  "backend_tests_changed": false,
+  "api_contract_changed": false,
+  "database_changed": false,
+  "deployment": {
+    "pushed": false,
+    "merged": false,
+    "deployed": false
+  },
+  "live_default": "A",
+  "same_origin": true,
+  "all_aggregation": {
+    "enabled": true,
+    "live_lookup_only": true,
+    "types": [
+      "A",
+      "AAAA",
+      "MX",
+      "NS",
+      "CNAME",
+      "TXT",
+      "SOA"
+    ],
+    "max_active_client_requests_per_batch": 3,
+    "combined_history_id": null,
+    "live_compare_all": false,
+    "demo_unchanged": true
   },
   "verification": {
-    "automated_tests": 35,
-    "failed_tests": 0,
-    "browser": "Chromium",
-    "responsive_frame_widths": [
+    "baseline_frontend_passed": 104,
+    "final_frontend_passed": 123,
+    "new_tests": 19,
+    "final_frontend_failed": 0,
+    "backend_non_flask_passed": 199,
+    "backend_full_suite": "blocked: Flask unavailable",
+    "generated_service_contract_passed": 18,
+    "browser_all_passed": 47,
+    "browser_previous_integration_passed": 50,
+    "browser_errors": 0,
+    "browser_method": "offline actual-source Chromium fixture; mocked API responses",
+    "real_flask_http": "blocked: Flask unavailable",
+    "external_dns": "attempted A; TIMEOUT; zero records",
+    "static_http_files": 27,
+    "widths": [
       320,
       390,
       768,
       1024,
       1440
-    ],
-    "production_browser": "ChatGPT sign-in gate observed after 2.0.2 publication; authenticated product UI not inspected",
-    "screenshots": 8,
-    "reduced_motion": "CSS specificity reviewed in source; JavaScript lifecycle tests pass; OS/browser media emulation not performed"
+    ]
   },
-  "source_archive": "dns-atlas-final-polish-2.0.2-source.zip",
-  "continuity_note": "This receipt and final release documents are committed after deployment. Published runtime files are unchanged. SOURCE_REVISION.txt in the source archive identifies the packaging revision.",
-  "earlier_phase02_deployment": {
-    "status": "succeeded",
-    "project_id": "appgprj_6b19739f2500819181b052928791f2ca",
-    "id": "appgdep_6b1984c17f4c8191969eb8d759b269ea",
-    "version_id": "appgprj_6b19739f2500819181b052928791f2ca~appgver_1d899d5b46388191b7ac21092faedf1e",
-    "url": "https://dns-atlas-beyond-domain.abubakar-sha-1198.chatgpt.site",
-    "source_commit": "110429c031fe810fe4438057ee65cfcbd1f8b40f",
-    "updated_at": "2026-12-09T16:41:53.557006+00:00",
-    "audience": "existing owner-private audience preserved"
-  }
+  "archives": [
+    "dns-atlas-3.6.0-integrated-source.zip",
+    "dns-atlas-3.6.0-frontend-only.zip"
+  ]
 }

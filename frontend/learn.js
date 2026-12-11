@@ -71,34 +71,34 @@ export function initLearn(container) {
             <desc id="learn-diagram-desc">The recursive resolver receives referrals from the root and TLD servers, then requests an answer from the authoritative server. The answer returns through the resolver to the client.</desc>
             <defs>
               <radialGradient id="learn-node-surface" cx="27%" cy="17%" r="86%">
-                <stop offset="0" stop-color="#5e7d82"/><stop offset=".24" stop-color="#304a54"/>
-                <stop offset=".64" stop-color="#1d343e"/><stop offset="1" stop-color="#14242e"/>
+                <stop offset="0" stop-color="#aa7558"/><stop offset=".24" stop-color="#643c2a"/>
+                <stop offset=".64" stop-color="#1a2324"/><stop offset="1" stop-color="#0c1312"/>
               </radialGradient>
               <radialGradient id="learn-node-light" cx="29%" cy="20%" r="86%">
-                <stop offset="0" stop-color="#b7cecc" stop-opacity=".5"/><stop offset=".43" stop-color="#124e66" stop-opacity=".42"/>
-                <stop offset="1" stop-color="#124e66" stop-opacity="0"/>
+                <stop offset="0" stop-color="#e3b193" stop-opacity=".5"/><stop offset=".43" stop-color="#5f2e1b" stop-opacity=".42"/>
+                <stop offset="1" stop-color="#5f2e1b" stop-opacity="0"/>
               </radialGradient>
               <radialGradient id="learn-node-atmosphere">
-                <stop offset=".35" stop-color="#748d92" stop-opacity=".12"/>
-                <stop offset="1" stop-color="#124e66" stop-opacity="0"/>
+                <stop offset=".35" stop-color="#c98c68" stop-opacity=".12"/>
+                <stop offset="1" stop-color="#5f2e1b" stop-opacity="0"/>
               </radialGradient>
               <linearGradient id="learn-node-rim" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#e0e8df" stop-opacity=".9"/>
-                <stop offset=".53" stop-color="#91b1b4" stop-opacity=".38"/>
-                <stop offset="1" stop-color="#748d92" stop-opacity=".04"/>
+                <stop offset="0" stop-color="#e8e5df" stop-opacity=".9"/>
+                <stop offset=".53" stop-color="#bc8564" stop-opacity=".38"/>
+                <stop offset="1" stop-color="#c98c68" stop-opacity=".04"/>
               </linearGradient>
               <linearGradient id="learn-connection-light" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#748d92"/><stop offset=".5" stop-color="#bad7d3"/>
-                <stop offset="1" stop-color="#5c8e9d"/>
+                <stop offset="0" stop-color="#c98c68"/><stop offset=".5" stop-color="#edbb95"/>
+                <stop offset="1" stop-color="#9f6445"/>
               </linearGradient>
               <radialGradient id="learn-packet-light">
-                <stop offset="0" stop-color="#d3d9d4" stop-opacity=".28"/>
-                <stop offset="1" stop-color="#748d92" stop-opacity="0"/>
+                <stop offset="0" stop-color="#e8e5df" stop-opacity=".28"/>
+                <stop offset="1" stop-color="#c98c68" stop-opacity="0"/>
               </radialGradient>
               <linearGradient id="learn-packet-tail" gradientUnits="userSpaceOnUse" x1="-20" y1="0" x2="0" y2="0">
-                <stop offset="0" stop-color="#748d92" stop-opacity="0"/>
-                <stop offset=".65" stop-color="#abcac7" stop-opacity=".6"/>
-                <stop offset="1" stop-color="#d3d9d4" stop-opacity=".9"/>
+                <stop offset="0" stop-color="#c98c68" stop-opacity="0"/>
+                <stop offset=".65" stop-color="#e5b99b" stop-opacity=".6"/>
+                <stop offset="1" stop-color="#e8e5df" stop-opacity=".9"/>
               </linearGradient>
             </defs>
             <g class="learn-connections" aria-hidden="true">

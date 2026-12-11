@@ -16,6 +16,7 @@ export function initMotion({ nav, indicator } = {}) {
   const precise = win.matchMedia?.('(hover: hover) and (pointer: fine)');
   const easing = 'cubic-bezier(.22,.72,.22,1)';
   const animations = new Set();
+  const lookupReveals = new Set();
   const revealed = new WeakSet();
   const disclosures = new Map();
   const copyTimers = new Map();
@@ -58,14 +59,16 @@ export function initMotion({ nav, indicator } = {}) {
     animations.add(animation);
     animation.finished.then(() => {
       animations.delete(animation);
+      lookupReveals.delete(animation);
       if (!destroyed) complete?.();
-    }, () => animations.delete(animation));
+    }, () => { animations.delete(animation); lookupReveals.delete(animation); });
     return animation;
   }
 
   function cancel(animation) {
     if (!animation) return;
     animations.delete(animation);
+    lookupReveals.delete(animation);
     animation.cancel();
   }
 
@@ -106,22 +109,31 @@ export function initMotion({ nav, indicator } = {}) {
   }
 
   /** Parent calls this once the intended view/result is already visible. */
-  function viewChanged(viewNode) {
+  function viewChanged(viewNode, { lookupResponse = false, immediate = false } = {}) {
     if (destroyed) return;
     cancel(viewAnimation);
     viewAnimation = null;
+    // Navigation or a new result must not leave old row reveals running.
+    for (const animation of lookupReveals) cancel(animation);
     resetMagnet();
     updateIndicator();
     if (!isVisible(viewNode)) return;
+    if (immediate) {
+      // Failed DNS answers are readable at once; no success-style flourish.
+      viewNode.querySelectorAll('.reveal-row, .chart-fill, .query-metrics .metric').forEach(node => {
+        if (isVisible(node)) revealed.add(node);
+      });
+      return;
+    }
     viewAnimation = animate(viewNode, [
-      { opacity:.3, transform:'translateY(8px)' },
+      { opacity:lookupResponse ? .94 : .3, transform:lookupResponse ? 'translateY(3px)' : 'translateY(8px)' },
       { opacity:1, transform:'translateY(0)' }
-    ], { duration:360 });
-    refresh(viewNode);
+    ], { duration:lookupResponse ? 260 : 360 });
+    refresh(viewNode, {lookupResponse});
   }
 
   /** Hidden panels remain eligible for their first reveal when opened. */
-  function refresh(root = doc) {
+  function refresh(root = doc, { lookupResponse = false } = {}) {
     if (destroyed || !root?.querySelectorAll) return;
     const selector = '.reveal-row, .chart-fill, .query-metrics .metric';
     const nodes = [...root.querySelectorAll(selector)];
@@ -130,15 +142,16 @@ export function initMotion({ nav, indicator } = {}) {
     for (const node of nodes) {
       if (revealed.has(node) || !isVisible(node)) continue;
       revealed.add(node);
-      const delay = Math.min(index++, 7) * 20;
+      const delay = Math.min(index++, 7) * (lookupResponse ? 16 : 20);
       if (node.classList.contains('chart-fill')) {
         // Width is already calculated from returned measurements by script.js.
         animate(node, [{ transform:'scaleX(0)' }, { transform:'scaleX(1)' }], { duration:540, delay });
       } else {
-        animate(node, [
-          { opacity:0, transform:'translateY(6px)' },
+        const reveal = animate(node, [
+          { opacity:lookupResponse ? .9 : 0, transform:lookupResponse ? 'translateY(3px)' : 'translateY(6px)' },
           { opacity:1, transform:'translateY(0)' }
-        ], { duration:380, delay });
+        ], { duration:lookupResponse ? 290 : 380, delay });
+        if (lookupResponse && reveal) lookupReveals.add(reveal);
       }
     }
   }
