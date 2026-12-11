@@ -15,6 +15,7 @@ import pytest
 import backend.app as app_module
 from backend.app import create_app
 from backend.database import get_connection
+from backend.history import save_lookup
 
 
 @pytest.fixture
@@ -554,3 +555,200 @@ class TestAppDatabaseInitialization:
         assert app.config["DATABASE_PATH"] == "dns_history.db"
         assert not (tmp_path / "dns_history.db").exists()
         assert list(tmp_path.iterdir()) == []
+
+
+class TestHistoryEndpoints:
+    """Tests for GET /api/history and GET /api/history/<id>."""
+
+    @staticmethod
+    def _save_entry(
+        db_path: str,
+        *,
+        domain: str = "example.com",
+        record_type: str = "A",
+        resolver: str | None = "8.8.8.8",
+        status: str = "success",
+        response_time_ms: float | None = 24.5,
+        records: list[dict] | None = None,
+        analysis: dict | None = None,
+        error: dict | None = None,
+        created_at: str = "2026-12-11T10:00:00Z",
+    ) -> int:
+        return save_lookup(
+            db_path,
+            {
+                "domain": domain,
+                "record_type": record_type,
+                "resolver": resolver,
+                "status": status,
+                "response_time_ms": response_time_ms,
+                "records": records if records is not None else [{"type": record_type, "value": "192.0.2.1", "ttl": 3600}],
+                "analysis": analysis if analysis is not None else {"record_count": 1, "min_ttl": 3600, "max_ttl": 3600, "ttl_category": "standard", "notes": []},
+                "error": error,
+                "created_at": created_at,
+            },
+        )
+
+    def test_get_history_empty_returns_empty_list(self, client):
+        response = client.get("/api/history")
+
+        assert response.status_code == 200
+        assert response.get_json() == {
+            "status": "success",
+            "count": 0,
+            "items": [],
+        }
+
+    def test_get_history_returns_multiple_entries_newest_first(self, client):
+        db_path = client.application.config["DATABASE_PATH"]
+        id1 = self._save_entry(db_path, domain="older.example", created_at="2026-12-11T09:00:00Z")
+        id2 = self._save_entry(db_path, domain="middle.example", record_type="MX", created_at="2026-12-11T10:00:00Z")
+        id3 = self._save_entry(db_path, domain="newest.example", resolver="1.1.1.1", created_at="2026-12-11T11:00:00Z")
+
+        response = client.get("/api/history")
+
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["status"] == "success"
+        assert data["count"] == 3
+        assert [item["id"] for item in data["items"]] == [id3, id2, id1]
+        expected_keys = {"id", "domain", "record_type", "resolver", "response_time_ms", "created_at"}
+        for item in data["items"]:
+            assert set(item.keys()) == expected_keys
+
+    def test_get_history_respects_default_limit_of_50(self, client):
+        db_path = client.application.config["DATABASE_PATH"]
+        for i in range(55):
+            self._save_entry(
+                db_path,
+                domain=f"site{i}.example",
+                created_at=f"2026-12-11T10:{i:02d}:00Z",
+            )
+
+        response = client.get("/api/history")
+
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["status"] == "success"
+        assert data["count"] == 50
+        assert len(data["items"]) == 50
+        assert data["items"][0]["domain"] == "site54.example"
+        assert data["items"][-1]["domain"] == "site5.example"
+
+    def test_get_history_custom_limit_and_domain_filtering(self, client):
+        db_path = client.application.config["DATABASE_PATH"]
+        self._save_entry(db_path, domain="alpha.example", created_at="2026-12-11T08:00:00Z")
+        self._save_entry(db_path, domain="beta.example", created_at="2026-12-11T09:00:00Z")
+        alpha_latest_id = self._save_entry(db_path, domain="alpha.example", created_at="2026-12-11T10:00:00Z")
+        self._save_entry(db_path, domain="gamma.example", created_at="2026-12-11T11:00:00Z")
+
+        res_limited = client.get("/api/history?limit=2")
+        assert res_limited.status_code == 200
+        assert res_limited.get_json()["count"] == 2
+        assert [item["domain"] for item in res_limited.get_json()["items"]] == ["gamma.example", "alpha.example"]
+
+        res_filtered = client.get("/api/history?domain=alpha.example")
+        assert res_filtered.status_code == 200
+        filtered_data = res_filtered.get_json()
+        assert filtered_data["count"] == 2
+        assert all(item["domain"] == "alpha.example" for item in filtered_data["items"])
+
+        res_combined = client.get("/api/history?domain=alpha.example&limit=1")
+        assert res_combined.status_code == 200
+        combined_data = res_combined.get_json()
+        assert combined_data["count"] == 1
+        assert combined_data["items"][0]["id"] == alpha_latest_id
+
+        res_no_match = client.get("/api/history?domain=unknown.example")
+        assert res_no_match.status_code == 200
+        assert res_no_match.get_json() == {"status": "success", "count": 0, "items": []}
+
+    @pytest.mark.parametrize("bad_limit", ["0", "-1", "abc", "1.5", "true", ""])
+    def test_get_history_invalid_limit_returns_400(self, client, bad_limit):
+        response = client.get(f"/api/history?limit={bad_limit}")
+
+        assert response.status_code == 400
+        data = response.get_json()
+        assert data["status"] == "error"
+        assert isinstance(data["message"], str) and len(data["message"]) > 0
+
+    @pytest.mark.parametrize("bad_domain", ["", "   "])
+    def test_get_history_empty_domain_param_returns_400(self, client, bad_domain):
+        response = client.get("/api/history", query_string={"domain": bad_domain})
+
+        assert response.status_code == 400
+        data = response.get_json()
+        assert data["status"] == "error"
+        assert isinstance(data["message"], str) and len(data["message"]) > 0
+
+    def test_get_history_by_id_returns_existing_success_and_error_entries(self, client):
+        db_path = client.application.config["DATABASE_PATH"]
+        success_id = self._save_entry(
+            db_path,
+            domain="example.com",
+            record_type="A",
+            resolver="8.8.8.8",
+            status="success",
+            response_time_ms=24.5,
+            records=[{"type": "A", "value": "192.0.2.1", "ttl": 3600}],
+            analysis={"record_count": 1, "min_ttl": 3600, "max_ttl": 3600, "ttl_category": "standard", "notes": []},
+            error=None,
+            created_at="2026-12-11T10:00:00Z",
+        )
+        error_id = self._save_entry(
+            db_path,
+            domain="missing.example",
+            record_type="AAAA",
+            resolver="1.1.1.1",
+            status="error",
+            response_time_ms=15.0,
+            records=[],
+            analysis={"record_count": 0, "min_ttl": None, "max_ttl": None, "ttl_category": "unavailable", "notes": []},
+            error={"code": "NXDOMAIN", "message": "Domain does not exist."},
+            created_at="2026-12-11T10:05:00Z",
+        )
+
+        res_success = client.get(f"/api/history/{success_id}")
+        assert res_success.status_code == 200
+        assert res_success.get_json() == {
+            "status": "success",
+            "item": {
+                "id": success_id,
+                "domain": "example.com",
+                "record_type": "A",
+                "resolver": "8.8.8.8",
+                "status": "success",
+                "response_time_ms": 24.5,
+                "record_count": 1,
+                "records": [{"type": "A", "value": "192.0.2.1", "ttl": 3600}],
+                "analysis": {"record_count": 1, "min_ttl": 3600, "max_ttl": 3600, "ttl_category": "standard", "notes": []},
+                "error": None,
+                "created_at": "2026-12-11T10:00:00Z",
+            },
+        }
+
+        res_error = client.get(f"/api/history/{error_id}")
+        assert res_error.status_code == 200
+        assert res_error.get_json()["item"]["error"] == {
+            "code": "NXDOMAIN",
+            "message": "Domain does not exist.",
+        }
+
+    def test_get_history_by_id_missing_entry_returns_404(self, client):
+        response = client.get("/api/history/999")
+
+        assert response.status_code == 404
+        data = response.get_json()
+        assert data["status"] == "error"
+        assert "999" in data["message"]
+
+    def test_get_history_by_id_zero_returns_400_and_non_integer_returns_404(self, client):
+        res_zero = client.get("/api/history/0")
+        assert res_zero.status_code == 400
+        assert res_zero.get_json()["status"] == "error"
+
+        res_negative = client.get("/api/history/-1")
+        assert res_negative.status_code == 404
+
+        res_text = client.get("/api/history/not-an-id")
+        assert res_text.status_code == 404
