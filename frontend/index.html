@@ -1,60 +1,156 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DNS Lookup and Analysis Tool</title>
-    <link rel="stylesheet" href="style.css" />
+<script>
+(function () {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('utm_source') === 'chatgpt.com') {
+        url.searchParams.delete('utm_source');
+        window.history.replaceState(window.history.state, '', url.toString());
+    }
+})();
+</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#212A31">
+  <meta name="description" content="DNS Atlas — Beyond the Domain. Explore DNS records, compare resolvers, and understand the invisible architecture of the internet.">
+  <title>DNS Atlas — Beyond the Domain.</title>
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./learn.css">
+  <link rel="stylesheet" href="./cinematic.css">
+  <script src="./config.js"></script>
+  <script type="module" src="./script.js"></script>
 </head>
 <body>
-    <header class="site-header">
-        <div class="container">
-            <h1>DNS Lookup and Analysis Tool</h1>
-            <p class="subtitle">Computer Networks Project &mdash; Initial Setup</p>
-        </div>
-    </header>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5h14M5 17.5h14"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="1"/><path d="M16 8V3H3v13h5"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 6v12M16 6v12"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3v1"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 6M4 12l2 6a7 7 0 0 0 12-1"/></symbol>
+      <symbol id="i-network" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6"/><rect x="2" y="16" width="6" height="6"/><rect x="16" y="16" width="6" height="6"/><path d="M12 8v4M5 16v-4h14v4"/></symbol>
+      <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M5 18h14a3 3 0 0 0 .2-6A6.6 6.6 0 0 0 6.5 9.8 4.2 4.2 0 0 0 5 18Z"/></symbol>
+    </defs>
+  </svg>
 
-    <main class="container">
-        <section class="card" aria-labelledby="lookup-heading">
-            <h2 id="lookup-heading">DNS Query (Coming Soon)</h2>
-            <form id="lookup-form" class="lookup-form">
-                <div class="form-group">
-                    <label for="domain-input">Domain Name</label>
-                    <input
-                        id="domain-input"
-                        name="domain"
-                        type="text"
-                        placeholder="example.com"
-                        required
-                    />
+  <header class="site-header page-width">
+    <a class="brand" href="#lookup" aria-label="DNS Atlas home">
+      <svg class="brand-mark" viewBox="0 0 54 44" aria-hidden="true"><defs><radialGradient id="brand-surface" cx="25%" cy="18%" r="80%"><stop stop-color="#a8c5c6" stop-opacity=".65"/><stop offset=".48" stop-color="#748d92" stop-opacity=".16"/><stop offset="1" stop-color="#124e66" stop-opacity=".1"/></radialGradient><linearGradient id="brand-rim" x2="1" y2="1"><stop stop-color="#d3d9d4"/><stop offset="1" stop-color="#748d92" stop-opacity=".2"/></linearGradient></defs><ellipse cx="35" cy="20" rx="14" ry="15" fill="url(#brand-surface)" stroke="url(#brand-rim)"/><ellipse cx="20" cy="23" rx="15.5" ry="18" transform="rotate(27 20 23)" fill="url(#brand-surface)" stroke="url(#brand-rim)"/><path d="M8 34C18 39 35 21 29 9" fill="none" stroke="#a9c5c7" stroke-opacity=".35"/></svg>
+      <span>DNS <strong>Atlas</strong></span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="#lookup" data-nav="lookup" aria-current="page">Lookup</a>
+      <a href="#compare" data-nav="compare">Compare</a>
+      <a href="#history" data-nav="history">History</a>
+      <a href="#learn" data-nav="learn">Learn</a>
+    </nav>
+    <button id="environment-button" class="environment-button" type="button" aria-haspopup="dialog">
+      <span class="mode-dot" aria-hidden="true"></span><span id="environment-label">Demo mode</span><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>
+    </button>
+  </header>
+
+  <main id="main-content" class="page-width" tabindex="-1">
+    <section id="lookup-view" class="view" aria-label="DNS lookup">
+      <div id="lookup-home">
+        <div class="hero">
+          <div class="hero-content">
+            <p class="eyebrow hero-intro"><span class="small-cross" aria-hidden="true"></span> DNS LOOKUP & ANALYSIS</p>
+            <h1 class="hero-title"><span class="title-line"><span class="title-word">BEYOND</span></span><span class="title-line"><span class="title-word">THE DOMAIN<span class="title-period">.</span></span></span></h1>
+            <p class="hero-description">The invisible architecture of the internet.<br>Explore DNS records. Compare answers. Find clarity.</p>
+            <form id="lookup-form" class="lookup-form" novalidate>
+              <label class="form-label" for="domain-input">EXPLORE A DOMAIN</label>
+              <div class="lookup-core">
+              <div class="search-field">
+                <svg class="icon domain-icon" aria-hidden="true"><use href="#i-globe"/></svg>
+                <input id="domain-input" name="domain" type="text" placeholder="Enter a domain" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" aria-describedby="lookup-hint lookup-error" required maxlength="254">
+                <button class="button button-primary analyze-button" type="submit"><span class="button-content"><span class="submit-label">Analyze</span><svg class="icon button-arrow" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span><span class="button-spinner" aria-hidden="true"></span></button>
+              </div>
+              <fieldset class="record-selector">
+                <legend class="sr-only">DNS record type</legend>
+                <span class="record-selector-label" aria-hidden="true">RECORD TYPE</span>
+                <div class="record-options">
+                  <label><input type="radio" name="record_type" value="ALL" checked><span>All</span></label>
+                  <label><input type="radio" name="record_type" value="A"><span>A</span></label>
+                  <label><input type="radio" name="record_type" value="AAAA"><span>AAAA</span></label>
+                  <label><input type="radio" name="record_type" value="MX"><span>MX</span></label>
+                  <label><input type="radio" name="record_type" value="NS"><span>NS</span></label>
+                  <label><input type="radio" name="record_type" value="CNAME"><span>CNAME</span></label>
+                  <label><input type="radio" name="record_type" value="TXT"><span>TXT</span></label>
                 </div>
-
-                <div class="form-group">
-                    <label for="record-type-select">Record Type</label>
-                    <select id="record-type-select" name="record_type">
-                        <option value="A">A</option>
-                        <option value="AAAA">AAAA</option>
-                        <option value="MX">MX</option>
-                        <option value="NS">NS</option>
-                        <option value="TXT">TXT</option>
-                        <option value="CNAME">CNAME</option>
-                        <option value="SOA">SOA</option>
-                    </select>
-                </div>
-
-                <button type="submit">Run Lookup</button>
+              </fieldset>
+              </div>
+              <p id="lookup-error" class="form-error" role="alert" hidden></p>
+              <div class="sample-links"><span>Start with a sample</span><button type="button" data-example="example.com">example.com</button><button type="button" data-example="atlas.test">atlas.test</button></div>
+              <p id="lookup-hint" class="mode-note"><span class="mode-dot" aria-hidden="true"></span><span data-mode-note>Demonstration data. No live DNS queries.</span></p>
             </form>
-            <p id="status-message" class="status-message" role="status"></p>
-        </section>
+          </div>
+          <figure class="hero-art" aria-labelledby="sphere-caption">
+            <div class="art-topline"><span class="mono">THE NETWORK, REIMAGINED</span><span class="art-cross" aria-hidden="true">+</span></div>
+            <div class="sphere-stage">
+              <img data-sphere-fallback class="sphere-fallback" src="./assets/network-fallback.svg" alt="" aria-hidden="true">
+              <canvas id="network-sphere" aria-label="An abstract, interactive sphere of interconnected DNS nodes. Decorative artwork, not live network activity." role="img"></canvas>
+              <span class="art-axis axis-left" aria-hidden="true"></span><span class="art-axis axis-right" aria-hidden="true"></span>
+            </div>
+            <figcaption id="sphere-caption"><span>Connections beyond the visible.</span><span class="art-index" aria-hidden="true">FIG. 01 / DNS ATLAS</span></figcaption>
+          </figure>
+        </div>
+        <div class="hero-baseline"><span class="baseline-title"><svg class="icon" aria-hidden="true"><use href="#i-network"/></svg> A CLOSER LOOK AT WHAT CONNECTS US.</span><div class="baseline-right"><span class="baseline-detail">Names. Addresses. Infrastructure.</span><button id="sphere-motion" class="motion-button" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span data-motion-label>Pause motion</span></button></div></div>
+      </div>
+      <div id="lookup-results" hidden></div>
+    </section>
 
-        <section class="card" aria-labelledby="results-heading">
-            <h2 id="results-heading">Results &amp; Analysis</h2>
-            <p class="placeholder-text">
-                DNS query results, TTL analysis, resolver comparisons, and lookup history will appear here once implemented.
-            </p>
-        </section>
-    </main>
+    <section id="compare-view" class="view workspace-view" hidden aria-labelledby="compare-title">
+      <div class="section-intro"><div><p class="eyebrow">ONE DOMAIN. THREE PERSPECTIVES.</p><h1 id="compare-title" class="section-heading">Resolver comparison.</h1></div><p class="section-description">Compare response times and answer sets across Google, Cloudflare, and Quad9.</p></div>
+      <form id="compare-form" class="compare-form" novalidate>
+        <div class="compare-input-wrap"><label class="form-label" for="compare-domain">DOMAIN TO COMPARE</label><div class="search-field"><svg class="icon domain-icon" aria-hidden="true"><use href="#i-globe"/></svg><input id="compare-domain" name="domain" type="text" placeholder="example.com" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" aria-describedby="compare-error" required maxlength="254"></div></div>
+        <div class="compare-type-wrap"><label class="form-label" for="compare-type">RECORD TYPE</label><select id="compare-type" name="record_type"><option value="A">A — IPv4 address</option><option value="AAAA">AAAA — IPv6 address</option><option value="MX">MX — Mail exchange</option><option value="NS">NS — Name server</option><option value="CNAME">CNAME — Alias</option><option value="TXT">TXT — Text</option><option value="ALL">All records</option></select></div>
+        <button class="button button-primary" type="submit"><span class="button-content"><span class="submit-label">Compare resolvers</span><svg class="icon button-arrow" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span><span class="button-spinner" aria-hidden="true"></span></button>
+      </form>
+      <p id="compare-error" class="form-error" role="alert" hidden></p>
+      <p class="mode-note"><span class="mode-dot" aria-hidden="true"></span><span data-mode-note>Demonstration data. No live DNS queries.</span></p>
+      <div id="compare-content" class="compare-content"><div class="resolver-placeholder"><div><span class="resolver-monogram" aria-hidden="true">G</span><h2>Google Public DNS</h2><code>8.8.8.8</code></div><div><span class="resolver-monogram" aria-hidden="true"><svg class="icon"><use href="#i-cloud"/></svg></span><h2>Cloudflare DNS</h2><code>1.1.1.1</code></div><div><span class="resolver-monogram" aria-hidden="true">Q9</span><h2>Quad9 DNS</h2><code>9.9.9.9</code></div></div><p class="empty-caption">Enter a domain to compare resolver responses.</p></div>
+    </section>
 
-    <script src="script.js"></script>
+    <section id="history-view" class="view workspace-view" hidden aria-labelledby="history-title">
+      <div class="section-intro"><div><p class="eyebrow">A RECORD OF YOUR EXPLORATIONS</p><h1 id="history-title" class="section-heading">Search history.</h1></div><p class="section-description" id="history-description">Revisit a domain. Retrieve a previous response and inspect its records and query details.</p></div>
+      <div class="history-toolbar"><div class="filter-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><label class="sr-only" for="history-search">Search history by domain</label><input id="history-search" type="search" placeholder="Filter by domain…" autocomplete="off"></div><div class="history-status-filter"><label for="history-status">Status</label><select id="history-status"><option value="all">All statuses</option><option value="success">Successful</option><option value="partial">Partial</option><option value="no_records">No records</option><option value="nxdomain">Domain not found</option><option value="timeout">Timed out</option><option value="error">Failed</option></select></div><button id="history-refresh" type="button" class="icon-button" aria-label="Refresh history"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
+      <p id="history-mode-note" class="mode-note"><span class="mode-dot" aria-hidden="true"></span><span>Sample history and this session’s demo lookups. Not a saved database.</span></p>
+      <div id="history-content" aria-live="polite"></div>
+    </section>
+
+    <section id="learn-view" class="view workspace-view" hidden aria-label="Learn about DNS"></section>
+  </main>
+
+  <footer class="site-footer page-width"><span>DNS ATLAS<span class="footer-dot">.</span><span class="footer-tagline">Beyond the Domain.</span></span><span class="footer-note">The invisible architecture of the internet.</span></footer>
+  <div id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <dialog id="environment-dialog" class="environment-dialog" aria-labelledby="environment-title">
+    <form id="environment-form">
+      <div class="dialog-top"><p class="eyebrow">DATA ENVIRONMENT</p><button class="icon-button" type="button" id="close-environment" aria-label="Close environment settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <h2 id="environment-title">Know your source.</h2>
+      <p class="dialog-description">Choose how DNS Atlas gets its responses.</p>
+      <label class="environment-option"><input type="radio" name="environment" value="demo" checked><span><strong>Demonstration</strong><span>Explore every interface with labeled, illustrative sample data. No real DNS queries are sent.</span></span></label>
+      <label class="environment-option"><input type="radio" name="environment" value="live"><span><strong>Live API</strong><span>Connect to the configured Flask service. Network failures stay visible and never become sample results.</span></span></label>
+      <div class="connection-detail"><span class="form-label">CONFIGURED API</span><code id="api-endpoint">Same origin · /api</code><button id="test-connection" type="button" class="text-button">Test connection</button><p id="connection-status" role="status"></p></div>
+      <div class="dialog-actions"><button type="button" class="button button-secondary" id="cancel-environment">Cancel</button><button type="submit" class="button button-primary">Apply environment</button></div>
+    </form>
+  </dialog>
+  <noscript><div class="noscript-message">DNS Atlas needs JavaScript for lookups, comparisons, and the educational visualization. Enable JavaScript to use the workspace. The orbital artwork above is a static fallback.</div></noscript>
 </body>
 </html>
