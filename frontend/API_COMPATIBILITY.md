@@ -4,7 +4,7 @@ Authoritative sources: the supplied `backend/routes/lookup_routes.py`, `analysis
 
 | Issue / actual backend contract | Current correction | Evidence |
 | --- | --- | --- |
-| Single-type lookup/comparison; supported A, AAAA, MX, NS, TXT, CNAME, SOA | Shared record type list, live A default, seven controls/filter/availability/explanations, Live ALL lookup fans out only supported types (max three active requests); Live ALL comparison and ANY rejected. | 7 contract cases, ALL tests, browser mode checks |
+| Single-type lookup/comparison; supported A, AAAA, MX, NS, TXT, CNAME, SOA | Shared record type list, live A default, seven controls/filter/availability/explanations, Live ALL lookup fans out only supported types (max one active client request); Live ALL comparison and ANY rejected. | 7 contract cases, ALL tests, browser mode checks |
 | Lookup metadata nested in `query` | `normalizeLookup` retains original `query`, domain/type, resolver IP or `system` sentinel, resolver source and reported nameservers. Missing values remain unavailable. | Generated service results, Node and browser checks |
 | Lookup timing, TTL, count, analysis, persisted ID | Preserve reported duration/TTL/count, full analysis object, `historyId` and string UI `id`, original backend status and HTTP status. No synthetic live timestamp. | Contract tests |
 | Record owner omitted by standard response | Record `name:null` unless an actual owner is supplied. Inspector/copy display “Not reported”. Domain remains query context, not owner attribution. | All seven tests and browser MX |
@@ -21,7 +21,7 @@ Authoritative sources: the supplied `backend/routes/lookup_routes.py`, `analysis
 
 ## Live ALL aggregation — implemented in 3.6.0
 
-No backend route, API contract, database schema or persistence behavior changes. The seven single-type queries reuse the existing normalizer and `POST /api/lookup`, each with its own normal request deadline. `all-lookup.js` starts at most three workers and dispatches the next type only when an active client request settles. This is a rolling queue, not seven simultaneous requests. No `ALL` or `ANY` is sent. All means the seven supported types, not all DNS types in existence.
+No backend route, API contract, database schema or persistence behavior changes. The seven single-type queries reuse the existing normalizer and `POST /api/lookup`, each with its own normal request deadline. `all-lookup.js` starts one worker and dispatches the next type only when an active client request settles. This is a rolling queue, not seven simultaneous requests. No `ALL` or `ANY` is sent. All means the seven supported types, not all DNS types in existence.
 
 | Overall outcome | Rule |
 | --- | --- |
@@ -35,7 +35,7 @@ No backend route, API contract, database schema or persistence behavior changes.
 
 Every per-type result retains the existing normalized records, TTL, resolver, query, analysis, original error and HTTP status, reported durations and confirmed history ID. Transport failures retain separate request-error metadata; unavailable fields remain null. Mismatched domains/types, invalid responses and server-labeled demo samples cannot contaminate the live aggregate. The combined record array retains source order and individual values; availability and constellation use the per-type states, not guesses based on missing records.
 
-`elapsedMs` is measured with the browser monotonic clock; `durationMs` and combined `historyId` are null. `historyIds` collects only returned individual IDs; `aggregation.outcomes` preserves the association. There is no database write from the frontend. A request that fails at transport level may have reached Flask but cannot confirm persistence. Live ALL can produce seven distinct history entries; history still displays each real entry and its known fields. A server may finish requests after the browser cancels or times out; the three-request cap controls frontend in-flight requests, not server-side work that cannot be rolled back. Live Compare rejects ALL and stays single-type; entering Compare from an aggregate opens the form without silently comparing A. Demo ALL is unchanged and performs no network calls.
+`elapsedMs` is measured with the browser monotonic clock; `durationMs` and combined `historyId` are null. `historyIds` collects only returned individual IDs; `aggregation.outcomes` preserves the association. There is no database write from the frontend. A request that fails at transport level may have reached Flask but cannot confirm persistence. Live ALL can produce seven distinct history entries; history still displays each real entry and its known fields. A server may finish requests after the browser cancels or times out; the one-request cap controls frontend in-flight requests, not server-side work that cannot be rolled back. Live Compare rejects ALL and stays single-type; entering Compare from an aggregate opens the form without silently comparing A. Demo ALL is unchanged and performs no network calls.
 
 ## Remaining acceptance
 

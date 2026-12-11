@@ -1,7 +1,7 @@
 /** Live ALL is a client-side view of seven independent single-type requests.
  * No DNS ANY request, aggregation endpoint, or database write is introduced.
  */
-export const ALL_CONCURRENCY = 3;
+export const ALL_CONCURRENCY = 1;
 const cancelled = () => new DOMException('The request was cancelled.', 'AbortError');
 const checkSignal = signal => { if (signal?.aborted) throw cancelled(); };
 const completed = status => status === 'success' || status === 'no_records';

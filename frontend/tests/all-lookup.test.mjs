@@ -23,18 +23,18 @@ test('live ALL sends only seven supported requests; preserves values, analysis, 
   assert.deepEqual(calls,RECORD_TYPES);assert.equal(result.status,'success');assert.equal(result.recordType,'ALL');assert.equal(result.isDemo,false);
   assert.equal(result.id,null);assert.equal(result.historyId,null);assert.equal(result.durationMs,null);assert.ok(result.elapsedMs>=0);
   assert.equal(result.records.length,7);assert.deepEqual(result.historyIds,RECORD_TYPES.map((_,i)=>100+i));
-  assert.equal(result.aggregation.concurrency,3);assert.equal(result.aggregation.successful,7);
+  assert.equal(result.aggregation.concurrency,1);assert.equal(result.aggregation.successful,7);
   for(const entry of result.aggregation.outcomes){const r=entry.result;assert.equal(r.recordType,entry.type);assert.deepEqual(r.query,raw(entry.type).query);assert.deepEqual(r.analysis,raw(entry.type).analysis);assert.equal(r.historyId,raw(entry.type).history_id);assert.equal(r.durationMs,raw(entry.type).response_time_ms);assert.equal(r.records[0].name,null);assert.equal(recordRdata(r.records[0]),values[entry.type]);assert.deepEqual(r.resolver.nameservers,['192.0.2.53']);assert.equal(result.recordStatus[entry.type].status,'success');}
   assert.equal(result.records.find(r=>r.type==='TXT').ttl,0);assert.equal(result.records.find(r=>r.type==='MX').priority,10);assert.equal(result.records.find(r=>r.type==='SOA').soa.serial,2026010101);
 });
 
-test('rolling pool starts at most three requests, retains order when requests complete out of order',async()=>{
+test('sequential pool dispatches one request at a time and retains order',async()=>{
   const held=new Map(),calls=[];let active=0,max=0;
   live((path,o)=>{const t=typeOf(o);calls.push(t);active++;max=Math.max(max,active);return new Promise(resolve=>held.set(t,()=>{active--;resolve(response(t));}));});
-  const pending=api.lookup(domain,'ALL');assert.equal(ALL_CONCURRENCY,3);assert.equal(calls.length,3);assert.equal(active,3);
-  for(let i=0;i<4;i++){const t=[...held.keys()].at(-1);held.get(t)();held.delete(t);await nextTick();assert.ok(active<=3);}
-  for(const finish of held.values())finish();const result=await pending;
-  assert.equal(max,3);assert.equal(active,0);assert.deepEqual(result.records.map(r=>r.type),RECORD_TYPES);assert.deepEqual(result.aggregation.outcomes.map(r=>r.type),RECORD_TYPES);assert.equal(new Set(calls).size,7);
+  const pending=api.lookup(domain,'ALL');assert.equal(ALL_CONCURRENCY,1);assert.equal(calls.length,1);assert.equal(active,1);
+  for(let i=0;i<RECORD_TYPES.length;i++){const t=RECORD_TYPES[i];assert.deepEqual(calls,RECORD_TYPES.slice(0,i+1));assert.equal(active,1);assert.deepEqual([...held.keys()],[t]);await nextTick();assert.equal(calls.length,i+1);const finish=held.get(t);held.delete(t);finish();await nextTick();}
+  const result=await pending;
+  assert.equal(max,1);assert.equal(active,0);assert.deepEqual(result.records.map(r=>r.type),RECORD_TYPES);assert.deepEqual(result.aggregation.outcomes.map(r=>r.type),RECORD_TYPES);assert.equal(new Set(calls).size,7);
 });
 
 test('partial DNS results preserve NXDOMAIN, NO_ANSWER, timeout, DNS errors and history IDs',async()=>{
@@ -66,18 +66,18 @@ test('response mismatch, wrong record type and server-labeled samples cannot ent
 test('client timeout is distinct from structured backend timeout and releases worker slots',async()=>{
   globalThis.DNS_ATLAS_CONFIG={requestTimeoutMs:15};let active=0,max=0,calls=0;
   live(async(_,o)=>{calls++;const type=typeOf(o);if(type==='A')return response(type,'TIMEOUT');active++;max=Math.max(max,active);return new Promise((_,reject)=>o.signal.addEventListener('abort',()=>{active--;reject(new DOMException('cancelled','AbortError'));},{once:true}));});
-  const r=await api.lookup(domain,'ALL');assert.equal(r.status,'timeout');assert.equal(calls,7);assert.ok(max<=3);assert.equal(active,0);assert.equal(r.aggregation.outcomes[0].result.error.code,'TIMEOUT');assert.ok(r.aggregation.outcomes.slice(1).every(x=>x.requestError.code==='timeout'&&x.result===null));assert.deepEqual(r.historyIds,[100]);
+  const r=await api.lookup(domain,'ALL');assert.equal(r.status,'timeout');assert.equal(calls,7);assert.equal(max,1);assert.equal(active,0);assert.equal(r.aggregation.outcomes[0].result.error.code,'TIMEOUT');assert.ok(r.aggregation.outcomes.slice(1).every(x=>x.requestError.code==='timeout'&&x.result===null));assert.deepEqual(r.historyIds,[100]);
 });
 
 test('pre-aborted aggregate dispatches zero requests',async()=>{let calls=0;live(async()=>{calls++;});const c=new AbortController();c.abort();await assert.rejects(api.lookup(domain,'ALL',{signal:c.signal}),e=>e.name==='AbortError');assert.equal(calls,0);});
 
 test('abort rejects promptly, cancels active fetch signals, stops queued requests, ignores late responses',async()=>{
   const held=[],signals=[];live((_,o)=>{signals.push(o.signal);return new Promise(resolve=>held.push(()=>resolve(response(typeOf(o)))));});
-  const c=new AbortController(),pending=api.lookup(domain,'ALL',{signal:c.signal});assert.equal(held.length,3);c.abort();await assert.rejects(pending,e=>e.name==='AbortError');assert.ok(signals.every(s=>s.aborted));held.forEach(resolve=>resolve());await nextTick();assert.equal(held.length,3);
+  const c=new AbortController(),pending=api.lookup(domain,'ALL',{signal:c.signal});assert.equal(held.length,1);c.abort();await assert.rejects(pending,e=>e.name==='AbortError');assert.ok(signals.every(s=>s.aborted));held.forEach(resolve=>resolve());await nextTick();assert.equal(held.length,1);
   live(async(_,o)=>response(typeOf(o)));assert.equal((await api.lookup(domain,'A')).status,'success');
 });
 
-test('cancellation after some completion stops later queued tasks',async()=>{const held=[];live((_,o)=>new Promise(resolve=>held.push(()=>resolve(response(typeOf(o))))));const c=new AbortController(),pending=api.lookup(domain,'ALL',{signal:c.signal});held[0]();await nextTick();assert.equal(held.length,4);c.abort();await assert.rejects(pending,e=>e.name==='AbortError');held.slice(1).forEach(f=>f());await nextTick();assert.equal(held.length,4);});
+test('cancellation after some completion stops later queued tasks',async()=>{const held=[];live((_,o)=>new Promise(resolve=>held.push(()=>resolve(response(typeOf(o))))));const c=new AbortController(),pending=api.lookup(domain,'ALL',{signal:c.signal});held[0]();await nextTick();assert.equal(held.length,2);c.abort();await assert.rejects(pending,e=>e.name==='AbortError');held.slice(1).forEach(f=>f());await nextTick();assert.equal(held.length,2);});
 
 test('overall elapsed time uses monotonic wall time, never summed resolver durations',async()=>{const clocks=[100,150];const r=await aggregateLookup(domain,RECORD_TYPES,async type=>normalizeLookup(raw(type)),{now:()=>clocks.shift()});assert.equal(r.elapsedMs,50);assert.equal(r.durationMs,null);assert.notEqual(r.elapsedMs,r.aggregation.outcomes.reduce((sum,x)=>sum+x.result.durationMs,0));});
 

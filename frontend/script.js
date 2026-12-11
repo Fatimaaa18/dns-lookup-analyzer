@@ -24,7 +24,7 @@ const lookupMotion = createLookupMotion(({pending, outcome, isDemo}) => {
   setBusy($('#lookup-form'),pending,pending ? 'Analyzing…' : 'Analyze');
   const caption = $('#lookup-pending-caption');
   caption.hidden = !pending;
-  caption.textContent = pending ? (isDemo ? 'Opening sample response…' : $('#lookup-form input[value="ALL"]').checked ? 'Querying record types (up to three at once)…' : 'Awaiting API response…') : '';
+  caption.textContent = pending ? (isDemo ? 'Opening sample response…' : $('#lookup-form input[value="ALL"]').checked ? 'Querying record types (one request at a time)…' : 'Awaiting API response…') : '';
   sphere?.setLookupPending(pending);
   commandPalette?.refresh();
   if (outcome === 'cancelled') announce('Lookup cancelled.');
@@ -80,7 +80,7 @@ function syncModeControls({reset=false}={}) {
   if (reset) $('#lookup-form input[value="'+(live?'A':'ALL')+'"]').checked=true;
   if (reset || (live && compare.value==='ALL')) compare.value='A';
   all.disabled = $('#lookup-form').getAttribute('aria-busy') === 'true';
-  all.parentElement.title = live ? 'Queries seven record types, up to three at once.' : '';
+  all.parentElement.title = live ? 'Queries seven record types, one request at a time.' : '';
   compareAll.disabled = live;
   compareAll.textContent = live ? 'All records (demo only)' : 'All records';
 }
@@ -209,7 +209,7 @@ function aggregateSummary(data) {
   const aggregate = data.aggregation;
   return `<section class="aggregate-summary" aria-labelledby="aggregate-title">
     <div class="aggregate-heading"><h2 id="aggregate-title">Individual query outcomes</h2><p>${aggregate.successful} with records · ${aggregate.empty} empty · ${aggregate.failed} failed or incomplete</p></div>
-    <p class="info-note">${icon('info')}<span>Seven separate DNS API requests, up to three at once. Overall elapsed time includes waiting and processing; timings below are individual API-reported DNS durations. Each completed API request may save its own history entry. No combined history ID exists.</span></p>
+    <p class="info-note">${icon('info')}<span>Seven separate DNS API requests, one request at a time. Overall elapsed time includes waiting and processing; timings below are individual API-reported DNS durations. Each completed API request may save its own history entry. No combined history ID exists.</span></p>
     <div class="aggregate-outcomes">${aggregate.outcomes.map(entry => {
       const result = entry.result, failure = entry.requestError;
       const error = failure ?? result?.error;
@@ -436,7 +436,7 @@ function updateEnvironment() {
   document.body.classList.toggle('live-mode',live);
   $('#environment-label').textContent = live ? 'Live API mode' : 'Demo mode';
   syncModeControls({reset:true});
-  $$('[data-mode-note]').forEach(node=>{node.textContent=live ? (node.closest('#compare-view') ? 'Live API · Resolver comparison supports one record type at a time.' : 'Live API · All runs seven queries, up to three at once. Separate history entries may be saved.') : 'Demonstration data. No live DNS queries.';});
+  $$('[data-mode-note]').forEach(node=>{node.textContent=live ? (node.closest('#compare-view') ? 'Live API · Resolver comparison supports one record type at a time.' : 'Live API · All runs seven queries, one request at a time. Separate history entries may be saved.') : 'Demonstration data. No live DNS queries.';});
   $('#history-mode-note span:last-child').textContent = live ? 'History is retrieved from the Flask API. List status and record counts are not reported; open a saved response for details. Status filters match reported statuses only. ALL lookups may create separate entries for each type. Dates use your local time.' : 'Sample history and this session’s demo lookups. Not a saved database.';
   $('.sample-links').hidden = live;
   commandPalette?.refresh();

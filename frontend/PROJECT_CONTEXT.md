@@ -6,7 +6,7 @@ A computer networks educational and diagnostic tool: Copper Edition frontend (HT
 
 - `config.js`: same-origin API, Live default, explicit demonstration switch.
 - `api.js`: transport and normalization; endpoint-specific validated structured DNS failures; no implicit fallback; delegates live ALL to the bounded aggregation module. API response metadata retained; no synthetic missing fields.
-- `all-lookup.js`: three-worker request pool, per-type normalized outcomes, aggregate status and monotonic browser elapsed time; parent AbortSignal cancels children and prevents new dispatch. No combined history write or ID.
+- `all-lookup.js`: single-worker request queue, per-type normalized outcomes, aggregate status and monotonic browser elapsed time; parent AbortSignal cancels children and prevents new dispatch. No combined history write or ID.
 - `record-utils.js`: MX exact RDATA and priority, formatted SOA parsing, record comparison.
 - `fixtures.js`: isolated illustrative data; dedicated seven-type sample.
 - `script.js`, `index.html`, `style.css`: controller, controls, semantic status/metadata, history/analysis/compare presentation. Existing routing, motion ownership and cancellation retained.
