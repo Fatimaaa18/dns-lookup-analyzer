@@ -2,6 +2,7 @@
 
 from contextlib import closing
 import importlib
+import sqlite3
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -15,7 +16,7 @@ import pytest
 import backend.app as app_module
 from backend.app import create_app
 from backend.database import get_connection
-from backend.history import save_lookup
+from backend.history import get_history_by_id, save_lookup
 
 
 @pytest.fixture
@@ -91,6 +92,18 @@ class TestLookupEndpoint:
         assert data["analysis"]["max_ttl"] == 3600
         assert data["analysis"]["ttl_category"] == "standard"
         assert any("Multiple MX records" in note for note in data["analysis"]["notes"])
+        assert isinstance(data["history_id"], int) and data["history_id"] == 1
+
+        saved_entry = get_history_by_id(client.application.config["DATABASE_PATH"], data["history_id"])
+        assert saved_entry is not None
+        assert saved_entry["domain"] == "example.com"
+        assert saved_entry["record_type"] == "MX"
+        assert saved_entry["resolver"] == "8.8.8.8"
+        assert saved_entry["status"] == "success"
+        assert saved_entry["record_count"] == 2
+        assert saved_entry["records"] == data["records"]
+        assert saved_entry["analysis"] == data["analysis"]
+        assert saved_entry["error"] is None
 
     def test_missing_or_null_record_type_defaults_to_a(self, client):
         mock_resolver = MagicMock()
@@ -189,6 +202,84 @@ class TestLookupEndpoint:
         assert data["analysis"]["status"] == "error"
         assert data["analysis"]["error_code"] == expected_code
         assert len(data["analysis"]["notes"]) >= 1
+        assert isinstance(data["history_id"], int) and data["history_id"] == 1
+
+        saved_entry = get_history_by_id(client.application.config["DATABASE_PATH"], data["history_id"])
+        assert saved_entry is not None
+        assert saved_entry["domain"] == "missing.example"
+        assert saved_entry["record_type"] == "A"
+        assert saved_entry["resolver"] == "8.8.8.8"
+        assert saved_entry["status"] == "error"
+        assert saved_entry["record_count"] == 0
+        assert saved_entry["records"] == []
+        assert saved_entry["analysis"] == data["analysis"]
+        assert saved_entry["error"] == data["error"]
+
+    def test_lookup_persists_entry_accessible_via_history_api(self, client):
+        mock_resolver = MagicMock()
+        mock_resolver.nameservers = ["1.1.1.1"]
+        mock_resolver.resolve.return_value = _make_mock_answer(
+            "A", ["192.0.2.55"], ttl=600, nameserver="1.1.1.1"
+        )
+
+        with patch("backend.dns_lookup.dns.resolver.Resolver", return_value=mock_resolver):
+            lookup_res = client.post(
+                "/api/lookup",
+                json={"domain": "example.org", "record_type": "A", "resolver": "1.1.1.1"},
+            )
+
+        assert lookup_res.status_code == 200
+        lookup_data = lookup_res.get_json()
+        history_id = lookup_data["history_id"]
+        mock_resolver.resolve.assert_called_once_with("example.org", "A")
+
+        list_res = client.get("/api/history")
+        assert list_res.status_code == 200
+        list_data = list_res.get_json()
+        assert list_data["count"] == 1
+        assert list_data["items"][0]["id"] == history_id
+        assert list_data["items"][0]["domain"] == "example.org"
+
+        detail_res = client.get(f"/api/history/{history_id}")
+        assert detail_res.status_code == 200
+        item = detail_res.get_json()["item"]
+        assert item["id"] == history_id
+        assert item["records"] == lookup_data["records"]
+        assert item["analysis"] == lookup_data["analysis"]
+        assert item["error"] is None
+
+    @pytest.mark.parametrize("dns_fails", [False, True])
+    def test_lookup_handles_database_persistence_failure_safely(self, client, dns_fails):
+        mock_resolver = MagicMock()
+        mock_resolver.nameservers = ["8.8.8.8"]
+        if dns_fails:
+            mock_resolver.resolve.side_effect = dns.resolver.NXDOMAIN()
+        else:
+            mock_resolver.resolve.return_value = _make_mock_answer(
+                "A", ["192.0.2.1"], ttl=300, nameserver="8.8.8.8"
+            )
+
+        db_exc = sqlite3.OperationalError("disk I/O error at C:\\secret\\dns_history.db")
+        with (
+            patch("backend.dns_lookup.dns.resolver.Resolver", return_value=mock_resolver),
+            patch("backend.routes.lookup_routes.save_lookup", side_effect=db_exc) as mock_save,
+        ):
+            response = client.post(
+                "/api/lookup",
+                json={"domain": "example.com", "record_type": "A", "resolver": "8.8.8.8"},
+            )
+
+        mock_resolver.resolve.assert_called_once_with("example.com", "A")
+        mock_save.assert_called_once()
+        assert response.status_code == 500
+        data = response.get_json()
+        assert data == {
+            "status": "error",
+            "message": "Failed to save DNS lookup history.",
+        }
+        assert "history_id" not in data
+        assert "disk I/O" not in data["message"]
+        assert "secret" not in data["message"]
 
 
 class TestCompareEndpoint:
