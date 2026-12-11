@@ -8,7 +8,7 @@ Thank you for contributing to the **DNS Lookup and Analysis Tool**.
 2. Create a feature branch for your work (for example, `feature/dns-lookup` or `feature/history-db`).
 3. Keep changes focused on a single module or feature.
 4. Follow the schemas in [API_CONTRACT.md](API_CONTRACT.md) so backend and frontend stay aligned.
-5. Add or update unit tests in `tests/` and run `pytest` before opening a pull request.
+5. Add or update unit tests in `tests/` and run `.\.venv\Scripts\python.exe -m pytest -v` before opening a pull request.
 
 ## Code Style Guidelines
 
@@ -19,6 +19,6 @@ Thank you for contributing to the **DNS Lookup and Analysis Tool**.
 
 ## Running Checks Locally
 
-```bash
-pytest
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
 ```

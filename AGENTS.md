@@ -24,5 +24,5 @@ Guidelines for coding agents and contributors working in **DNS Lookup and Analys
 
 ## Verification
 
-- Run tests with `pytest` from the project root.
+- Run tests with `.\.venv\Scripts\python.exe -m pytest -v` from the project root.
 - Verify the Flask server starts and `GET /api/health` returns HTTP 200 before completing backend changes.
