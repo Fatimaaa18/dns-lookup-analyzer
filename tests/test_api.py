@@ -1,5 +1,7 @@
 """API endpoint tests for the Flask backend."""
 
+from contextlib import closing
+import importlib
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -10,13 +12,15 @@ import dns.rdata
 import dns.resolver
 import pytest
 
+import backend.app as app_module
 from backend.app import create_app
+from backend.database import get_connection
 
 
 @pytest.fixture
-def client():
-    """Create a Flask test client."""
-    app = create_app({"TESTING": True})
+def client(tmp_path):
+    """Create a Flask test client backed by an isolated temporary database."""
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "test_api.db")})
     return app.test_client()
 
 
@@ -311,8 +315,14 @@ class TestCompareEndpoint:
         assert response.status_code == 200
         assert response.get_json() == expected_result
 
-    def test_missing_or_null_record_type_defaults_to_a_and_uses_app_timeout(self):
-        app = create_app({"TESTING": True, "DNS_TIMEOUT": 3.5})
+    def test_missing_or_null_record_type_defaults_to_a_and_uses_app_timeout(self, tmp_path):
+        app = create_app(
+            {
+                "TESTING": True,
+                "DNS_TIMEOUT": 3.5,
+                "DATABASE_PATH": str(tmp_path / "test_compare.db"),
+            }
+        )
         custom_client = app.test_client()
         expected_result = {
             "status": "success",
@@ -505,3 +515,42 @@ class TestCompareEndpoint:
         data = response.get_json()
         assert data == all_failed_result
         assert data["status"] == "error"
+
+
+class TestAppDatabaseInitialization:
+    """Tests for SQLite initialization behavior in create_app() and backend.app."""
+
+    def test_create_app_initializes_lookup_history_at_explicit_database_path(self, tmp_path):
+        db_file = tmp_path / "explicit_app.db"
+        assert not db_file.exists()
+
+        app = create_app({"TESTING": True, "DATABASE_PATH": str(db_file)})
+
+        assert app.config["DATABASE_PATH"] == str(db_file)
+        assert db_file.is_file()
+        with closing(get_connection(db_file)) as conn:
+            table = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'lookup_history'"
+            ).fetchone()
+        assert table is not None
+
+    def test_importing_backend_app_does_not_create_default_database(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.delenv("DATABASE_PATH", raising=False)
+
+        importlib.reload(app_module)
+
+        assert not (tmp_path / "dns_history.db").exists()
+        assert list(tmp_path.iterdir()) == []
+
+    def test_testing_app_without_database_path_does_not_create_default_database(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.delenv("DATABASE_PATH", raising=False)
+
+        app = create_app({"TESTING": True})
+
+        assert app.config["DATABASE_PATH"] == "dns_history.db"
+        assert not (tmp_path / "dns_history.db").exists()
+        assert list(tmp_path.iterdir()) == []

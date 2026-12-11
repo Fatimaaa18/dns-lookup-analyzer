@@ -6,6 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask, jsonify, send_from_directory
 
+from backend.database import init_db
 from backend.routes import register_blueprints
 
 load_dotenv()
@@ -29,6 +30,12 @@ def create_app(test_config=None):
     if test_config is not None:
         app.config.update(test_config)
 
+    should_init_db = not app.config.get("TESTING", False) or (
+        test_config is not None and "DATABASE_PATH" in test_config
+    )
+    if should_init_db:
+        init_db(app.config["DATABASE_PATH"])
+
     register_blueprints(app)
 
     @app.get("/")
@@ -44,10 +51,8 @@ def create_app(test_config=None):
     return app
 
 
-app = create_app()
-
-
 if __name__ == "__main__":
+    app = create_app()
     host = os.getenv("HOST", "127.0.0.1")
     port = int(os.getenv("PORT", "5000"))
     debug = os.getenv("FLASK_DEBUG", "1") == "1"
