@@ -1,0 +1,7 @@
+# Backend developer handoff — 3.6.0
+
+**No backend change requested or made.** The approved 3.5.0 integrated project remains the base. Live ALL is now a frontend-only batch of seven existing single-type `/api/lookup` POST requests: A, AAAA, MX, NS, CNAME, TXT, SOA. A rolling three-worker pool limits active client requests; ALL and ANY are never sent. Live comparison remains single-type; A is still the default and Demo remains offline.
+
+The UI uses actual per-type normalized answers, statuses, resolver metadata, analysis, errors, timings and history IDs. Empty outcomes are distinct from failed queries. The browser measures aggregate elapsed time separately. The batch has no combined history ID, no extra persistence call, and may result in seven normal history entries. AbortController cancels active client requests and prevents queued work; the server may still finish and persist previously delivered work.
+
+**Acceptance:** all 104 baseline and 123 final frontend tests passed, 199 backend non-Flask tests passed, 18 generated service-contract checks and 97 mocked browser checks passed. The full Flask suite and HTTP harness could not run because Flask was missing and unavailable to install. No successful external DNS resolution was observed. Run the unchanged backend pytest suite and the updated `integration/verify_flask_http.py` (mocked DNS, real Flask HTTP and temporary SQLite) on the target machine; then run a real network smoke and inspect history. No deployment or Git operations performed.

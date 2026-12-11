@@ -9,11 +9,11 @@
 const TAU = Math.PI * 2;
 const FRAME_INTERVAL = 1000 / 30;
 const MAX_DPR = 1.75;
-const PARTICLE_COUNT = 1560;
+const PARTICLE_COUNT = 3600;
 const CURVE_STEPS = 112;
 const ORBIT_STEPS = 160;
 const LIGHT_BINS = 8;
-const PALETTE = { line: '116, 141, 146', bright: '211, 217, 212', ocean: '18, 78, 102' };
+const PALETTE = { line: '201, 140, 104', bright: '255, 210, 174', particle: '219, 217, 204' };
 
 function makeBuffer(count) {
   return { points: new Float32Array(count * 3), projected: new Float32Array(count * 4), count };
@@ -36,12 +36,16 @@ function orbitalPoint(orbit, angle, target, offset = 0, scale = 1) {
 
 function makeGeometry() {
   const particles = makeBuffer(PARTICLE_COUNT);
+  particles.mask = new Uint8Array(PARTICLE_COUNT);
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < PARTICLE_COUNT; i += 1) {
     const y = 1 - 2 * ((i + 0.5) / PARTICLE_COUNT);
     const a = i * goldenAngle;
     const r = Math.sqrt(1 - y * y);
-    particles.points.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3);
+    const x = Math.cos(a) * r; const z = Math.sin(a) * r;
+    particles.points.set([x, y, z], i * 3);
+    const field = Math.sin(x * 7 + z * 3) + Math.cos(y * 10 - z * 6);
+    particles.mask[i] = field >= -0.38 || i % 4 === 0 ? 1 : 0;
   }
 
   // Sweeping, gently warped contours avoid geographical latitude/longitude.
@@ -98,12 +102,12 @@ function makeGeometry() {
     connections.push(connection);
   }
 
-  // Screen-facing bases give the sculpture its tall asymmetric principal orbit.
+  // Three crossing, oblique metallic orbits surround the dark sculpture.
   // These are three-dimensional ellipses, not flat circles laid over the image.
   const definitions = [
-    { origin: [0.12, -0.035, 0], u: [0.468, -1.209, 0], v: [0.324, 0.125, 1.107], offset: 1.20, speed: 0.105, weight: 1 },
-    { origin: [-0.015, 0.025, 0], u: [1.074, 0.573, 0], v: [-0.232, 0.434, 1.006], offset: 3.80, speed: -0.074, weight: 0.58 },
-    { origin: [0.025, 0.025, 0], u: [1.059, -0.536, 0.045], v: [0.366, 0.725, 0.737], offset: 0.45, speed: 0.064, weight: 0.42 },
+    { origin: [0.015, -0.035, 0], u: [1.28, -0.55, 0], v: [0.18, 0.43, 1.11], offset: 1.20, speed: 0.105, weight: 1 },
+    { origin: [-0.015, 0.025, 0], u: [1.19, 0.58, 0], v: [-0.232, 0.49, 1.006], offset: 3.80, speed: -0.074, weight: 0.58 },
+    { origin: [0.025, 0.025, 0], u: [0.68, -1.12, 0.045], v: [0.43, 0.26, 1.05], offset: 0.45, speed: 0.064, weight: 0.42 },
   ];
   const orbits = definitions.map((definition) => {
     const orbit = Object.assign(makeBuffer(ORBIT_STEPS + 1), definition);
@@ -111,7 +115,7 @@ function makeGeometry() {
     orbit.trail = makeBuffer(11);
     for (let j = 0; j <= ORBIT_STEPS; j += 1) {
       orbitalPoint(orbit, j / ORBIT_STEPS * TAU, orbit.points, j * 3);
-      orbitalPoint(orbit, j / ORBIT_STEPS * TAU, orbit.ribbon.points, j * 3, 0.947);
+      orbitalPoint(orbit, j / ORBIT_STEPS * TAU, orbit.ribbon.points, j * 3, 0.985);
     }
     return orbit;
   });
@@ -129,7 +133,7 @@ function diffuse(x, y, z) {
  * @returns {{pause: Function, resume: Function, destroy: Function}}
  */
 export function initSphere(canvas, { toggleButton } = {}) {
-  const noop = { pause() {}, resume() {}, destroy() {} };
+  const noop = { pause() {}, resume() {}, setLookupPending() {}, destroy() {} };
   let context;
   try { context = canvas?.getContext('2d', { alpha: true }); } catch { /* Keep the static SVG. */ }
   if (!canvas || !context) {
@@ -153,10 +157,10 @@ export function initSphere(canvas, { toggleButton } = {}) {
   const orbitMatrix = new Float32Array(9);
   const surface = document.createElement('canvas');
   const surfaceContext = surface.getContext('2d', { alpha: true });
-  const particleColors = Array.from({ length: LIGHT_BINS }, (_, i) => `rgba(${PALETTE.bright},${0.12 + i * 0.096})`);
+  const particleColors = Array.from({ length: LIGHT_BINS }, (_, i) => `rgba(${i >= 5 ? PALETTE.bright : PALETTE.particle},${0.22 + i * 0.092})`);
   // Lit filaments remain legible at laptop scale without flattening the shadow side.
   const contourColors = Array.from({ length: LIGHT_BINS }, (_, i) =>
-    `rgba(${i >= 5 ? '164, 188, 188' : PALETTE.line},${0.075 + i * 0.065})`);
+    `rgba(${i >= 5 ? '220, 172, 137' : PALETTE.line},${0.06 + i * 0.061})`);
   let width = 1;
   let height = 1;
   let dpr = 1;
@@ -164,6 +168,9 @@ export function initSphere(canvas, { toggleButton } = {}) {
   let centerX = 0;
   let centerY = 0;
   let clock = 0;
+  let lookupPending = false;
+  let pendingAge = 0;
+  let pendingEnergy = 0;
   let previousFrame = null;
   let animationFrame = 0;
   let inViewport = true;
@@ -191,6 +198,7 @@ export function initSphere(canvas, { toggleButton } = {}) {
     canvas.dataset.renderMs = (samples ? renderCost / samples : 0).toFixed(2);
     canvas.dataset.dpr = String(dpr);
     canvas.dataset.motionState = motionState();
+    canvas.dataset.lookupEnergy = pendingEnergy.toFixed(3);
     if (samples >= 60) { renderCost = 0; samples = 0; }
   }
 
@@ -223,15 +231,15 @@ export function initSphere(canvas, { toggleButton } = {}) {
     target[8] = cy * cx;
   }
 
-  function project(buffer, transform, attenuateParticles = false) {
+  function project(buffer, transform, attenuateParticles = false, scale = 1) {
     const points = buffer.points; const output = buffer.projected;
     for (let i = 0, j = 0; i < points.length; i += 3, j += 4) {
       const x = points[i] * transform[0] + points[i + 1] * transform[1] + points[i + 2] * transform[2];
       const y = points[i] * transform[3] + points[i + 1] * transform[4] + points[i + 2] * transform[5];
       const z = points[i] * transform[6] + points[i + 1] * transform[7] + points[i + 2] * transform[8];
-      output[j] = centerX + x * radius;
-      output[j + 1] = centerY + y * radius;
-      output[j + 2] = z;
+      output[j] = centerX + x * radius * scale;
+      output[j + 1] = centerY + y * radius * scale;
+      output[j + 2] = z * scale;
       // Grazing particles recede into the material; near-facing points stay crisp.
       const depthLight = attenuateParticles ? 0.70 + Math.max(0, z) * 0.30 : 1;
       output[j + 3] = Math.min(LIGHT_BINS - 1, Math.floor(diffuse(x, y, z) * depthLight * LIGHT_BINS));
@@ -253,7 +261,7 @@ export function initSphere(canvas, { toggleButton } = {}) {
       const image = surfaceContext.createImageData(size, size);
       const pixels = image.data;
       const stops = [0, 0.28, 0.55, 0.80, 1];
-      const colors = [[9, 22, 29], [24, 57, 70], [57, 94, 104], [125, 160, 164], [207, 217, 211]];
+      const colors = [[3, 10, 9], [14, 26, 25], [43, 44, 37], [127, 78, 52], [225, 166, 124]];
       for (let py = 0; py < size; py += 1) {
         const y = (py + 0.5) / size * 2 - 1;
         for (let px = 0; px < size; px += 1) {
@@ -264,8 +272,8 @@ export function initSphere(canvas, { toggleButton } = {}) {
           const light = diffuse(x, y, z);
           const fresnel = 1 - z;
           const edgeLight = Math.max(0, -x * 0.60 - y * 0.80);
-          const shade = Math.min(1, 0.17 + 0.77 * light * Math.sqrt(light)
-            * (0.4 + 0.6 * Math.sqrt(fresnel)) + 0.34 * fresnel ** 3 * edgeLight ** 2);
+          const shade = Math.min(1, 0.06 + 0.57 * light ** 2
+            * (0.36 + 0.64 * Math.sqrt(fresnel)) + 0.83 * fresnel ** 4 * edgeLight ** 1.6);
           let stop = 0;
           while (stop < 3 && shade > stops[stop + 1]) stop += 1;
           const mix = (shade - stops[stop]) / (stops[stop + 1] - stops[stop]);
@@ -283,20 +291,20 @@ export function initSphere(canvas, { toggleButton } = {}) {
 
     atmosphere = context.createRadialGradient(centerX - radius * 0.22, centerY - radius * 0.20,
       radius * 0.6, centerX, centerY, radius * 1.18);
-    atmosphere.addColorStop(0, 'rgba(73, 123, 133, 0.07)');
-    atmosphere.addColorStop(0.8, 'rgba(37, 91, 107, 0.035)');
-    atmosphere.addColorStop(1, 'rgba(18, 78, 102, 0)');
+    atmosphere.addColorStop(0, 'rgba(201, 140, 104, 0.11)');
+    atmosphere.addColorStop(0.8, 'rgba(109, 66, 44, 0.045)');
+    atmosphere.addColorStop(1, 'rgba(95, 46, 27, 0)');
     rim = context.createLinearGradient(centerX - radius * 0.8, centerY - radius * 0.9,
       centerX + radius * 0.8, centerY + radius * 0.9);
-    rim.addColorStop(0, 'rgba(211, 217, 212, 0.88)');
-    rim.addColorStop(0.36, 'rgba(151, 177, 179, 0.30)');
-    rim.addColorStop(0.65, 'rgba(116, 141, 146, 0.08)');
-    rim.addColorStop(1, 'rgba(116, 141, 146, 0.02)');
+    rim.addColorStop(0, 'rgba(249, 201, 163, 0.96)');
+    rim.addColorStop(0.36, 'rgba(201, 140, 104, 0.53)');
+    rim.addColorStop(0.65, 'rgba(115, 141, 129, 0.12)');
+    rim.addColorStop(1, 'rgba(115, 141, 129, 0.05)');
     orbitalLight = context.createLinearGradient(centerX - radius * 0.3, centerY - radius * 1.2,
       centerX + radius * 0.6, centerY + radius * 1.1);
-    orbitalLight.addColorStop(0, 'rgba(211, 217, 212, 0.94)');
-    orbitalLight.addColorStop(0.44, 'rgba(155, 185, 189, 0.79)');
-    orbitalLight.addColorStop(1, 'rgba(116, 141, 146, 0.28)');
+    orbitalLight.addColorStop(0, 'rgba(244, 193, 153, 0.94)');
+    orbitalLight.addColorStop(0.44, 'rgba(201, 140, 104, 0.79)');
+    orbitalLight.addColorStop(1, 'rgba(201, 140, 104, 0.52)');
   }
 
   function drawOrbit(orbit, front) {
@@ -310,9 +318,9 @@ export function initSphere(canvas, { toggleButton } = {}) {
       context.lineTo(points[i + 4], points[i + 5]);
       drawing = true;
     }
-    context.strokeStyle = front ? orbitalLight : `rgba(${PALETTE.line},${orbit.weight === 1 ? 0.36 : 0.24})`;
+    context.strokeStyle = front ? orbitalLight : `rgba(${PALETTE.line},${orbit.weight === 1 ? 0.44 : 0.30})`;
     context.globalAlpha = orbit.weight;
-    context.lineWidth = front && orbit.weight === 1 ? 0.95 : 0.60;
+    context.lineWidth = front && orbit.weight === 1 ? 1.15 : 0.75;
     context.stroke();
     context.globalAlpha = 1;
   }
@@ -320,7 +328,7 @@ export function initSphere(canvas, { toggleButton } = {}) {
   function drawRibbon(orbit) {
     const outer = orbit.projected; const inner = orbit.ribbon.projected;
     context.fillStyle = orbitalLight;
-    context.globalAlpha = 0.20;
+    context.globalAlpha = 0.13;
     context.beginPath();
     for (let i = 0; i < outer.length - 4; i += 4) {
       if (outer[i + 2] <= 0 || !isVisible(inner, i) || !isVisible(inner, i + 4)) continue;
@@ -358,11 +366,14 @@ export function initSphere(canvas, { toggleButton } = {}) {
         if (points[i + 2] <= 0 || points[i + 3] !== bin) continue;
         const node = i / 4;
         const depth = Math.max(0, points[i + 2]);
-        const size = node % 31 === 0 ? 0.70 + depth * 0.45 : 0.36 + depth * 0.42;
+        if (!geometry.particles.mask[node]) continue;
+        const size = node % 31 === 0 ? 0.73 + depth * 0.45 : 0.41 + depth * 0.40;
         context.moveTo(points[i] + size, points[i + 1]);
         context.arc(points[i], points[i + 1], size, 0, TAU);
       }
-      context.fillStyle = particleColors[bin];
+      context.fillStyle = pendingEnergy > 0
+        ? `rgba(${bin >= 5 ? PALETTE.bright : PALETTE.particle},${Math.min(1, 0.22 + bin * 0.092 + pendingEnergy * 0.12)})`
+        : particleColors[bin];
       context.fill();
     }
   }
@@ -380,7 +391,11 @@ export function initSphere(canvas, { toggleButton } = {}) {
       context.stroke();
     }
     if (!isVisible(points, 0)) return;
-    context.fillStyle = `rgba(${PALETTE.bright},0.94)`;
+    context.fillStyle = `rgba(${PALETTE.line},0.12)`;
+    context.beginPath();
+    context.arc(points[0], points[1], 4.2 + pendingEnergy * 1.1, 0, TAU);
+    context.fill();
+    context.fillStyle = `rgba(${PALETTE.bright},0.96)`;
     context.beginPath();
     context.arc(points[0], points[1], orbit.weight === 1 ? 1.85 : 1.35, 0, TAU);
     context.fill();
@@ -398,14 +413,15 @@ export function initSphere(canvas, { toggleButton } = {}) {
       pointer.currentY * 0.65, Math.sin(clock * 0.007) * 0.035);
     project(geometry.particles, matrix, true);
     for (const curve of geometry.curves) project(curve, matrix);
+    const convergence = 1 - pendingEnergy * 0.035;
     for (const orbit of geometry.orbits) {
-      project(orbit, orbitMatrix);
-      project(orbit.ribbon, orbitMatrix);
+      project(orbit, orbitMatrix, false, convergence);
+      project(orbit.ribbon, orbitMatrix, false, convergence);
       const angle = orbit.offset + clock * orbit.speed;
       for (let step = 0; step < orbit.trail.count; step += 1) {
         orbitalPoint(orbit, angle - step * 0.014 * Math.sign(orbit.speed), orbit.trail.points, step * 3);
       }
-      project(orbit.trail, orbitMatrix);
+      project(orbit.trail, orbitMatrix, false, convergence);
     }
 
     context.fillStyle = atmosphere;
@@ -417,11 +433,11 @@ export function initSphere(canvas, { toggleButton } = {}) {
       // Defensive fallback for a partial Canvas implementation.
       const shading = context.createRadialGradient(centerX - radius * 0.62, centerY - radius * 0.65, 0,
         centerX, centerY, radius * 1.5);
-      shading.addColorStop(0, '#abc0bc'); shading.addColorStop(0.35, '#3e6975'); shading.addColorStop(1, '#112631');
+      shading.addColorStop(0, '#d6a17e'); shading.addColorStop(0.35, '#68412d'); shading.addColorStop(1, '#07100e');
       context.fillStyle = shading;
       context.beginPath(); context.arc(centerX, centerY, radius, 0, TAU); context.fill();
     }
-    context.strokeStyle = rim; context.lineWidth = 0.9;
+    context.strokeStyle = rim; context.lineWidth = 1.22 + pendingEnergy * 0.22;
     context.beginPath(); context.arc(centerX, centerY, radius - 0.1, 0, TAU); context.stroke();
     drawSurfaceDetail();
     drawRibbon(geometry.orbits[0]);
@@ -450,7 +466,14 @@ export function initSphere(canvas, { toggleButton } = {}) {
     const delta = previousFrame === null ? FRAME_INTERVAL : timestamp - previousFrame;
     if (delta >= FRAME_INTERVAL) {
       const seconds = previousFrame === null ? 0 : Math.min(delta / 1000, 0.065);
-      clock += seconds;
+      // No minimum request duration: the ramp only accrues on visible frames.
+      // A fast response settles before the 100 ms decorative onset.
+      if (lookupPending) {
+        pendingAge += seconds;
+        const target = pendingAge > .10 ? 1 : 0;
+        pendingEnergy += (target - pendingEnergy) * (1 - Math.exp(-seconds * 4));
+      } else { pendingAge = 0; pendingEnergy = 0; }
+      clock += seconds * (1 + pendingEnergy * .55);
       const damping = 1 - Math.exp(-seconds * 3.6);
       pointer.currentX += (pointer.x - pointer.currentX) * damping;
       pointer.currentY += (pointer.y - pointer.currentY) * damping;
@@ -465,6 +488,7 @@ export function initSphere(canvas, { toggleButton } = {}) {
     if (animationFrame) cancelAnimationFrame(animationFrame);
     animationFrame = 0;
     previousFrame = null;
+    if (!shouldAnimate()) { pendingAge = 0; pendingEnergy = 0; }
     updateToggle();
     if (shouldAnimate()) animationFrame = requestAnimationFrame(frame);
     else if (inViewport && !document.hidden) render();
@@ -480,7 +504,7 @@ export function initSphere(canvas, { toggleButton } = {}) {
     if (width === nextWidth && height === nextHeight && dpr === nextDpr) return;
     const wasRenderable = hasRenderableSize();
     width = nextWidth; height = nextHeight; dpr = nextDpr;
-    radius = Math.min(width, height) * 0.35;
+    radius = Math.min(width, height) * 0.357;
     centerX = width * 0.50; centerY = height * 0.52;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -528,6 +552,13 @@ export function initSphere(canvas, { toggleButton } = {}) {
   reconcileAnimation();
 
   return {
+    setLookupPending(pending) {
+      if (destroyed) return;
+      lookupPending = Boolean(pending);
+      if (!lookupPending) { pendingAge = 0; pendingEnergy = 0; }
+      // Do not schedule another loop or redraw a user-paused/reduced canvas.
+      diagnostics(true);
+    },
     pause() { userPaused = true; reconcileAnimation(); },
     resume() { userPaused = false; reconcileAnimation(); },
     destroy() {
@@ -543,7 +574,7 @@ export function initSphere(canvas, { toggleButton } = {}) {
       if (reducedMotion.removeEventListener) reducedMotion.removeEventListener('change', onMotionPreference);
       else reducedMotion.removeListener?.(onMotionPreference);
       stage.classList.remove('sphere-ready');
-      for (const key of ['ready', 'renderCount', 'renderMs', 'dpr', 'motionState']) delete canvas.dataset[key];
+      for (const key of ['ready', 'renderCount', 'renderMs', 'dpr', 'motionState', 'lookupEnergy']) delete canvas.dataset[key];
       if (fallback) fallback.hidden = fallbackWasHidden;
       surface.width = 0; surface.height = 0;
       context.clearRect(0, 0, canvas.width, canvas.height);

@@ -7,8 +7,8 @@ const frontend = fileURLToPath(new URL('../', import.meta.url));
 const destination = path.resolve(frontend, '../dist');
 const runtimeFiles = [
   'index.html', 'style.css', 'cinematic.css', 'learn.css',
-  'script.js', 'config.js', 'api.js', 'fixtures.js', 'record-utils.js',
-  'sphere.js', 'motion.js', 'learn.js', 'assets',
+  'script.js', 'config.js', 'api.js', 'all-lookup.js', 'fixtures.js', 'record-utils.js',
+  'sphere.js', 'motion.js', 'lookup-motion.js', 'learn.js', 'constellation-model.js', 'constellation.js', 'constellation.css', 'ttl-model.js', 'ttl-lab.js', 'ttl-lab.css', 'command-model.js', 'command-palette.js', 'command-palette.css', 'assets',
 ];
 
 // dist is the documented generated output, never the team's source directory.

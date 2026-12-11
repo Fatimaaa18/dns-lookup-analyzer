@@ -217,3 +217,44 @@ test('destroy removes listeners and restores the static fallback; unavailable Ca
     sphere.pause(); sphere.resume(); sphere.destroy();
   } finally { unavailable.restore(); }
 });
+
+test('lookup convergence ramps on the existing capped loop and settlement resets immediately', () => {
+  const env = environment();
+  let sphere;
+  try {
+    sphere = initSphere(env.canvas, {toggleButton:env.button});
+    sphere.setLookupPending(true);
+    assert.equal(env.queued.size,1);
+    assert.equal(env.canvas.dataset.lookupEnergy,'0.000');
+    sphere.setLookupPending(false); // Fast response, no frame needed.
+    assert.equal(env.canvas.dataset.lookupEnergy,'0.000');
+    sphere.setLookupPending(true);
+    const initial = env.framesDrawn;
+    for(let i=0;i<66;i++) env.tick(i*1000/60);
+    assert.ok(Number(env.canvas.dataset.lookupEnergy)>.5);
+    assert.ok(env.framesDrawn-initial<=34);
+    assert.equal(env.queued.size,1);
+    sphere.setLookupPending(false);
+    assert.equal(env.canvas.dataset.lookupEnergy,'0.000');
+    sphere.setLookupPending(true);
+    env.intersection.callback([{isIntersecting:false}]);
+    assert.equal(env.queued.size,0);
+    assert.equal(env.canvas.dataset.lookupEnergy,'0.000');
+  } finally {sphere?.destroy();env.restore();}
+});
+
+test('pending lookup never overrides reduced motion or user-paused artwork', () => {
+  const env = environment({reduced:true});
+  let sphere;
+  try {
+    sphere=initSphere(env.canvas,{toggleButton:env.button});
+    const count=env.framesDrawn;
+    sphere.setLookupPending(true); env.tick(1000);
+    assert.equal(env.framesDrawn,count); assert.equal(env.queued.size,0);
+    assert.equal(env.canvas.dataset.lookupEnergy,'0.000');
+    env.preference.matches=false;env.preference.dispatch('change');sphere.pause();
+    sphere.setLookupPending(true);env.tick(2000);
+    assert.equal(env.queued.size,0); assert.equal(env.canvas.dataset.lookupEnergy,'0.000');
+    sphere.destroy();sphere.setLookupPending(true);assert.deepEqual(env.canvas.dataset,{});
+  } finally {env.restore();}
+});

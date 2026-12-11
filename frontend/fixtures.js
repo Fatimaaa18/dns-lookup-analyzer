@@ -2,7 +2,7 @@
  * Explicitly fabricated demonstration fixtures. These are NOT live DNS records.
  * Address values use documentation ranges. This module does no DNS or network I/O.
  */
-export const RECORD_TYPES = Object.freeze(['A', 'AAAA', 'MX', 'NS', 'CNAME', 'TXT']);
+export const RECORD_TYPES = Object.freeze(['A', 'AAAA', 'MX', 'NS', 'CNAME', 'TXT', 'SOA']);
 
 export const DEMO_RESOLVERS = Object.freeze([
   { id: 'google', name: 'Google Public DNS', address: '8.8.8.8', durationMs: 28.4 },
@@ -18,7 +18,7 @@ function record(type, name, value, ttl, priority = null) {
 }
 
 function recordsFor(domain) {
-  const alias = domain === 'atlas.test';
+  const alias = domain === 'atlas.test' || domain === 'seven.atlas.test';
   const owner = alias ? 'edge.atlas.test' : domain;
   const records = [
     record('A', owner, '192.0.2.10', 300),
@@ -41,6 +41,8 @@ function recordsFor(domain) {
     records.push(record('TXT', '_verification.edge.atlas.test',
       'dns-atlas-demonstration=This deliberately long sample text record exercises wrapping and copying in the DNS Atlas interface. It is illustrative test data, not a real verification token or a live DNS response. Segment two continues to ensure that long record values remain accessible on narrow screens without horizontal page overflow.', 7200));
   }
+  // Preserve the original sample scenarios; this dedicated sample includes all seven types.
+  if (domain === 'seven.atlas.test') records.push(record('SOA', domain, 'ns1.example.net hostmaster.example.net (serial=2026121101, refresh=3600, retry=600, expire=86400, minimum=300)', 300));
   return records;
 }
 

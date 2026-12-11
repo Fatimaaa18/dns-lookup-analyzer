@@ -1,89 +1,45 @@
-# DNS Atlas — Final polish verification
+# Verification report — DNS Atlas 3.6.0
 
-## Maintenance verification — 2.0.2 · 10 December 2026
+**Scope:** Extend the uploaded 3.5.0 integrated source with Live ALL lookup without changing backend files or API/database contracts. Implementation and mocked verification completed; actual Flask HTTP and successful external DNS acceptance remain unverified. No Git operations or deployment.
 
-The repeated final-polish request was checked against the already completed 2.0.1 release. A bounded audit found one remaining CSS specificity issue: the fine-pointer Analyze hover selector included `:not(:disabled)`, while the reduced-motion override did not. The override now uses the same selector specificity and appears later in the stylesheet, so it correctly suppresses arrow displacement when reduced motion is requested. An adjacent comment documents this cascade requirement.
+## Observed checks
 
-This is the only runtime change from 2.0.1. The approved sphere, atmospheric treatment, typography, metrics, resolver highlighting, educational visualization, application JavaScript, API adapters, fixtures and test files are unchanged. No backend, feature or dependency was added.
+| Layer | Observed result | Reproduce / evidence (under `screenshots/live-all/`) |
+| --- | --- | --- |
+| Uploaded baseline frontend | 104 passed, 0 failed | `npm test` on the unmodified upload; `baseline-node.log` |
+| Updated frontend | 123 passed, 0 failed, 0 skipped | `cd frontend; npm test`; `frontend-regression.log` |
+| Added tests | 19 cases; old Live ALL rejection expectation updated | `tests/all-lookup.test.mjs`, `tests/flask-contract.test.mjs` |
+| Full backend suite | Blocked during collection: Flask missing | `python -m pytest -q`; `backend-full.log`, `flask-install.log` |
+| Backend non-Flask subset | 199 passed, 0 failed | `python -m pytest -q --ignore=tests/test_api.py`; `backend-subset.log` |
+| Backend service + SQLite + frontend adapter | 18 checks passed using mocked DNS and temporary DB | `python integration/verify_service_contract.py`; `service-contract.log` |
+| Real Flask HTTP integration | Blocked on missing Flask import | `python integration/verify_flask_http.py`; `flask-http-attempt.log` |
+| Genuine external DNS probe | example.com A: TIMEOUT, 0 records, 2107.82 ms | `perform_dns_lookup('example.com','A',timeout=2.0)`; `external-dns-probe.json` |
+| New Live ALL browser checks | 47/47 assertions passed, zero console errors/page exceptions | `python frontend/tests/verify_all_browser.py`; `browser-verification.json`, `browser-run.log` |
+| Previous integration browser checks | 50/50 assertions passed, zero console errors/page exceptions | `python frontend/tests/verify_integration_browser.py`; `previous-regression/` |
+| Static build and local HTTP transport | Build passed; 27/27 HTTP 200 and byte-identical files | `cd frontend; npm run build:site`; `http-static.json` |
+| Backend/source preservation | See exact manifest, per-file hashes and archive verification | `source-integrity.json`, `FILES_CHANGED.md` |
 
-The 35 existing automated tests pass. Fresh Chromium checks observed normal hover (2px/-2px arrow transform), bounded magnetic content (2.587px), a 2px keyboard focus outline with 4px offset, settled headline/result reveals, record expansion, data-driven comparison, history retrieval and educational controls. The sphere reported running/offscreen states. The final console read contained no application-origin warnings/errors.
+The full backend suite was attempted without excluding anything, but collection failed at `tests/test_api.py`, which imports Flask. Installing Flask failed in this environment. The 199-test subset excludes only that module; its assertions are unchanged. The 18 service checks use genuine backend DNS lookup/analysis/history/compare modules, actual SQLite persistence to a temporary DB, explicitly mocked resolver DNS, and the actual frontend normalization/aggregation functions. They do not prove HTTP or successful live DNS.
 
-Populated `atlas.test` records (11) and comparison again measured no horizontal page overflow at nominal widths 320/390/768/1024/1440px (client and scroll widths 308/378/756/1012/1428px). The 1024×768 laptop frame kept Analyze at y=495.58px and the full form at y=629.16px within its 1012×766 client area. The 320px Learn view measured 308/308px with the authoritative stage selected.
+## Coverage
 
-The reduced-motion selector correction was verified by source cascade review. No OS-level reduced-motion visual run or browser media emulation was performed; the existing lifecycle tests cover the JavaScript reduced-motion behavior. This distinction is deliberate. The earlier broad acceptance evidence below remains dated 9 December rather than being presented as newly repeated checks.
+Node: seven supported POST types and preserved full response provenance; rolling pool peaks at three, refills on settle and retains type order; mixed DNS and transport failures; NO_ANSWER; all NXDOMAIN, all timeout and all errors; unknown values and history IDs; mismatched or demo responses rejected; client versus resolver timeout; early/mid-flight cancellation and no queued dispatch after abort; independent overall monotonic elapsed timing; combined seven-group geometry and partial groups; Demo stays offline, Live Compare/ANY/invalid input rejection. Existing API, command, motion, Learn, Constellation, record utilities, sphere and Atlas Lab test suites rerun. The obsolete assertion that Live lookup ALL rejects before fetch was updated; compare ALL rejection remains tested.
 
-Eight screenshots are included: the seven 2.0.1 captures and [08-analyze-verification.jpg](./screenshots/08-analyze-verification.jpg), taken during the 10 December hover/focus verification. Publication status is recorded separately in RELEASE.json and PROGRESS.
+Browser: Chromium 144.0.7559.96 denied navigation to localhost (`ERR_BLOCKED_BY_ADMINISTRATOR`). Both scripts used actual-source embedded rendering with explicit fetch doubles for UI assertions and reduced-motion emulation. ALL coverage includes actual request types/peak count, combined values and timing, individual disclosures, IDs, resolver metadata, analysis, escaped TXT, partial/empty/total failure, no fallback, compare restriction, pending/cancellation/retry/stale guard, Demo ALL and geometry. The rerun of the 3.5 integration browser checks covers seven single-type lookups, structured DNS and transport errors, compare, history, prior feature interactions and explicit mode switching. All 97 assertions passed, zero console errors/page exceptions. Not every historical browser suite was rerun.
 
-## Retained 2.0.1 acceptance record
+| Width (px) | Live home | ALL results | Expanded metadata | Seven-group constellation |
+| --- | --- | --- | --- | --- |
+| 320 | Fits | Fits | Fits | No overlaps / clipping |
+| 390 | Fits | Fits | Fits | No overlaps / clipping |
+| 768 | Fits | Fits | Fits | No overlaps / clipping |
+| 1024 | Fits | Fits | Fits | No overlaps / clipping |
+| 1440 | Fits | Fits | Fits | No overlaps / clipping |
 
-Verified on **9 December 2026**, using cloud Chromium and Node 24. This is a targeted refinement of the approved Phase 02 frontend. The approved reference remains in [references/approved-mockup.webp](./references/approved-mockup.webp). No backend, database, DNS engine, dependency or new feature was added.
+Six new screenshots in `screenshots/live-all/` and nine regression screenshots in `previous-regression/` are captured from actual rendered application with mocked API replies or labeled Demo. **The Live API label in these screenshots denotes selected application mode, not live DNS evidence.** Earlier screenshots and logs are retained as historical evidence. The local HTTP client separately retrieved all 27 generated static runtime files with byte identity; this was not Flask or browser-native ES module navigation.
 
-## Automated checks
+## Remaining limitations / manual acceptance
 
-```bash
-node --test frontend/tests/*.test.mjs
-```
-
-**35 passed, 0 failed:** 13 API tests, six record-value tests, seven shared-motion tests, five sphere tests and four educational-visualization tests. The 34 existing tests remain in place. The added sphere regression verifies zero-size pause and positive-size resumption when IntersectionObserver is unavailable. JavaScript syntax and Git whitespace checks pass.
-
-The API/data modules (`api.js`, `config.js`, `fixtures.js`, `record-utils.js`), application controller (`script.js`), shared motion module (`motion.js`), base stylesheet and semantic shell are unchanged from the approved foundation. Focused lifecycle tests use browser API doubles; they do not certify pixels, assistive-technology output or physical-device performance.
-
-## Current browser acceptance
-
-Checks used actual controls in the managed static preview of the publication runtime.
-
-| Area | Observed result |
-| --- | --- |
-| Homepage and sphere | Existing composition retained; controlled silver rim, finer contours and depth-aware particles inspected. Masked typography settles correctly, pointer response and continuous rotation remain active, Pause/resume works and result navigation suspends the sphere offscreen |
-| Analyze and keyboard | 2px visible focus outline with 4px offset. Pointer hover moves the arrow; magnetic content measured 2.534px translation while the hit target stays fixed. ArrowRight selects and focuses the analysis tab |
-| Results and analysis | All nine standard sample records render; metric and row reveal opacity settles to 1. Expanded records expose their complete value/TTL context. The atlas sample returns 11 records and includes long TXT content. Availability, TTL range and query context remain data-based |
-| Clipboard | Actual copy was verified by pasting into the domain input: `10 mx1.example.net.`. The copy button also showed its acknowledgement state |
-| Resolver comparison | Matching example answers and the deliberate atlas answer difference both render. Cloudflare's returned 18.7ms successful sample is highlighted against 28.4ms and 36.2ms; bars follow the returned values. Three timeouts show no fastest label and no invented duration |
-| History | Domain filtering and saved atlas TXT retrieval work. The sample/session-memory disclaimer remains visible. Phone typography and row layout remain contained |
-| Educational view | Authoritative-stage selection, restart, playback and pause work. Active-stage light is visible; the moving packet has a tangent-aligned streak and endpoint fading. The five-stage mobile projection remains selectable and explicitly educational |
-| Failure scenarios | `empty.test`, `missing.test`, `timeout.test` and `failure.test` retain distinct no-records, NXDOMAIN, timeout and query-failure presentations |
-| Console | No application-origin warning/error in the final 103-entry read. Browser-extension metadata errors were excluded |
-
-## Responsive measurements
-
-The development harness creates independent iframe CSS viewports. Borders and scrollbars reduce usable document width.
-
-| Nominal width | Client width | Populated records scroll width | Populated comparison scroll width |
-| ---: | ---: | ---: | ---: |
-| 320 | 308 | 308 | 308 |
-| 390 | 378 | 378 | 378 |
-| 768 | 756 | 756 | 756 |
-| 1024 | 1012 | 1012 | 1012 |
-| 1440 | 1428 | 1428 | 1428 |
-
-Both populated views used `atlas.test` with All records; a TXT entry was expanded. Record values measure 13px on phones and 14px at the wider frames. No horizontal page overflow was observed. History and Learn also measured 308px client/scroll width in the nominal 320px frame, with the authoritative stage readable and selectable.
-
-In the nominal **1024×768 laptop frame**, the client area was **1012×766**. Analyze ended at **y=495.58px** and the complete form at **y=629.16px**, inside the viewport. The nominal 390×1200 homepage capture measured 388px client/scroll width without a vertical scrollbar.
-
-A concrete tablet regression from the larger fastest label was corrected: all three comparison value areas now measure **60px**, and the bars share **y=619.45px** in the populated 768px check. The stacked phone layout retains a 53px value area.
-
-## Motion and performance
-
-The sphere keeps its existing geometry: **1,560 particles, 121 contour/connection paths and three orbits**. It uses cached directional shading, reusable projection buffers, a **30fps paint cap** and **1.75 DPR cap**. The new material treatment introduces no additional animation loop. Educational packet direction/fading runs within the existing capped loop and preserves route timing.
-
-One current rolling Canvas diagnostic measured **1.15ms per draw at DPR 1** in cloud Chromium. This is a local draw-cost sample, not a sustained frame-rate, battery or mobile-device benchmark. Sphere pause/resume and offscreen suspension were observed in the browser. Hidden-tab, system reduced-motion, unavailable animation APIs and failed-Canvas behavior were verified through focused tests; those browser/OS conditions were not separately forced through UI controls.
-
-The new zero-size fallback test specifically verifies that hiding a Canvas cancels RAF scheduling when IntersectionObserver is unavailable, and that a positive resize resumes it. No artificial response delay or fake progress was added. Immediate demonstration responses may complete before the existing lookup loading animation becomes visible.
-
-## Retained baseline coverage
-
-The Phase 02 acceptance record in [PROGRESS.md](./PROGRESS.md) additionally covers empty/invalid input, MX-only Enter submission, CNAME absence, history status filters/refresh/empty-filter reset, skip navigation and explicit live-mode API failure. Those underlying modules are unchanged and their automated regression tests were rerun. They are recorded as baseline evidence rather than described as newly repeated browser checks.
-
-The prior absent-backend browser check observed health HTTP 404 and lookup POST HTTP 405 while Live API remained selected, with no fabricated response. This final polish pass adds no backend and does not claim new real endpoint verification.
-
-## Visual review and captures
-
-The approved mockup informed the oceanic graphite atmosphere, directional silver light, dimensional sculpture, integrated Analyze control and illuminated educational nodes. This pass preserves the approved Phase 02 composition and strengthens its material/readability details. Unsupported health scores, geography, fabricated performance deltas and observed root/TLD execution are still excluded.
-
-Seven current browser JPEGs replace the previous captures in [screenshots/](./screenshots/): homepage, populated records, populated comparison, history, Learn, phone homepage and phone Learn. Desktop images are full-page with varying heights. Phone captures are 388×1198px crops of the nominal 390px frame; the Learn capture is scrolled to the diagram and explanation. The final tablet-only alignment correction does not alter the desktop or phone captures.
-
-## Verification limits and publication
-
-Firefox, Safari, screen-reader acceptance and physical-device performance were not exercised. Fonts have local fallbacks, but a dedicated blocked-font run was not performed. Reduced motion has focused lifecycle coverage, not an OS-level visual acceptance run. Real DNS responses, latency, durable history, authentication and the final Flask schema require the separate backend.
-
-Publication status and the exact runtime commit are recorded in [RELEASE.json](./RELEASE.json) and [PROGRESS.md](./PROGRESS.md). The existing owner-private audience is preserved. Local browser acceptance must not be described as authenticated production-browser verification.
+- Install existing dependencies and run `python -m pytest -q`. Run `python integration/verify_flask_http.py`: real Flask HTTP with mocked DNS and temporary SQLite; updated harness asserts seven ALL types, per-type real IDs, empty/NXDOMAIN cases and multiple history entries. It is supplied but not verified here.
+- Start Flask normally, check `/api/health`, choose Live ALL for a known domain, confirm returned outcomes/timing and history; try a domain with missing types and abort a batch. Repeat on an available real DNS network. Direct A resolution timed out here; do not claim successful real DNS or Flask health.
+- The three-worker cap controls client requests for a batch, not server work after timeout/abort; cancelled HTTP requests already received may still persist. No synthetic aggregate history ID, retries, caching or combined-history server route was added. No load test or simultaneous multi-user server capacity claim is made.
+- Native browser HTTP module loading, actual browser-to-Flask communication, real DNS across seven types, external fonts, native clipboard permissions, Firefox/Safari, screen-reader testing, physical devices and rendering performance are not verified. Offline browser tests use fallback fonts. The original Copper visual system is preserved with a targeted per-type outcome disclosure.

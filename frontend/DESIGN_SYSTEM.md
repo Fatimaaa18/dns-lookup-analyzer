@@ -1,152 +1,101 @@
-# DNS ATLAS — Design system
+# DNS Atlas 3.5 — Copper Edition design system
 
 ## Art direction
 
-**Beyond the Domain.** The interface treats DNS as invisible architecture: precise names, records and measurements in an oceanic space, with a softly illuminated network sculpture as its signature artwork.
+The approved [Subtle Elegance reference](./references/copper-edition-approved.webp) is the primary 3.0 visual source. Near-black space, a warm metallic key light, quiet graphite depth, a copper second headline line and a precisely framed search field establish a premium scientific instrument. The earlier Phase 02 reference remains in `references/approved-mockup.webp` for provenance, not as the current palette.
 
-The [approved Phase 02 composite mockup](./references/approved-mockup.webp) was inspected. Its directional lighting, delicate spherical contours, pale typography, restrained rim illumination and compact technical surfaces guide this implementation and the browser visual review. The frontend refines that reference through accurate data labeling, accessible controls and existing behavior. It does not implement unsupported mockup statistics, geography, DNS health scoring or a live root-to-authoritative progress illustration.
+The redesign retains the existing lookup, compare, history and learn navigation and all actual data controls. The reference's different nav labels, GitHub button, Get Started CTA, feature-card strip, palette presentation strip and geographical continent shapes are not copied: they would duplicate navigation, invent destinations or imply unsupported features. The sculpture remains abstract, not a map or observed network. A static dotted contour field echoes the reference's quiet waves without becoming a distracting feature.
 
-The homepage search is the primary action. Artwork supports the composition and never becomes a required interaction. Secondary views are compact working interfaces: useful data density, thin separators and selective surface contrast. There are no added promotional sections, testimonials or pricing components.
+## Official palette
 
-The **2.0.1 final polish** retains this Phase 02 foundation. It improves reading contrast, useful text sizes, material definition and interaction feedback within the existing components; it introduces no new view, metric or dependency.
-
-## Palette
-
-The mandatory Oceanic Graphite colors remain the base tokens in `style.css`.
-
-| Token | Value | Role |
+| Token / role | Color | Usage |
 | --- | --- | --- |
-| `--bg` | `#212A31` | Primary graphite background |
-| `--surface` | `#2E3944` | Secondary surfaces |
-| `--accent` | `#124E66` | Deep ocean illumination and accents |
-| `--teal` | `#748D92` | Muted structural detail |
-| `--text` | `#D3D9D4` | Primary typography |
-| `--text-strong` in the 2.0.1 layer | `#E0E7E1` | Editorial headings and important numeric values |
-| `--muted` in the Phase 02 layer | `#B6C5C7` | Readable secondary text on dark surfaces |
-| `--silver` | `#C6D9D8` | Restrained illuminated detail |
+| `--bg` | `#020403` | Obsidian base; edges and dark space |
+| `--accent` | `#5F2E1B` | Primary button material and low-frequency warm illumination |
+| `--surface` | `#1A2324` | Graphite surfaces, table headers, dialogs, comparison cards |
+| `--charcoal` | `#141413` | Inset search, record surfaces, secondary elevation |
+| `--copper` | `#C98C68` | Copper headline, brand, active indicators, focus and visualizations |
+| `--text` / `--text-strong` | `#E8E5DF` | Primary editorial and technical text |
+| `--muted` | `#A4AAA7` | Secondary copy, metadata and form hints |
 
-Phase 02 border colors use pale oceanic tones at approximately 17% and 34% opacity. `--surface-soft` and `--surface-deep` support selective tonal separation. The stationary background combines broad directional illumination, a darker oceanic edge and a small tiled SVG grain asset. Its absolutely positioned layers span the document to avoid a viewport boundary in full-page captures. Keep lighting low frequency: no animated background texture, video or large photographic asset is needed.
+Tonal variants are derived from these values: highlights `#EDBB95`, warm primary-button text `#F7EDE5`, hover copper `#81472E`, pressed copper `#492517`. `--teal` and `--silver` remain legacy internal aliases for the copper accent to keep existing component selectors compatible; do not add new blue-toned UI with them. Semantic green, amber and red are independent from the palette: successful status `#AFD0BE`, warning/partial/timeout `#D5BF9C`, error/NXDOMAIN `#E4B2A8`, neutral missing/unknown `#A4AAA7`. Demo labels use warm neutral copper, not green. Fastest successful resolver retains subdued green because it is a data-driven semantic distinction, not a brand ranking.
 
-The final polish slightly strengthens the upper-left illumination, adds a very faint diagonal highlight and deepens edge separation. These remain stationary tonal layers; the grain asset and Oceanic Graphite base colors are unchanged.
+## Typography and layout
 
-Semantic accents are quiet and accompanied by text. The final visual layer uses `#AFD0BE` for success, `#D5BF9C` for timeout/partial responses, `#E4B2A8` for errors/NXDOMAIN and neutral text for no records, not queried and unknown. An empty successful response must never acquire an error treatment merely because its count is zero.
+- Manrope display, Inter interface, JetBrains Mono values. The external font declarations remain unchanged; Arial/Consolas/system fallbacks keep the app usable offline. Screenshots in this release use the fallbacks, not verified downloaded fonts.
+- Hero sentence-case **Beyond / the domain.** with copper second line, weight 500, desktop scale `clamp(64px, 7.3vw, 110px)`, compact line height and responsive 320px-safe scale. Existing masked entrance retained. Editorial whitespace, not promotional filler.
+- Desktop content width up to 1360px, 72px side gutters at 1280px+, 32px on standard laptop widths, 18px on phone. Layout shifts to text-then-art at 960px. Search and demo notice are prioritized.
+- Data values retain 14px desktop / 13px mobile and monospaced wrapping. Distinguish metric values from labels; use tabular numbers. No fake statistics or decorative badges.
 
-Check text against the actual composed surface, particularly small labels. Decorative orbit lines can be subtle; functional text, focus and status information must remain readable. Automated lifecycle tests are not a contrast audit.
+## Surfaces, interaction and components
 
-## Typography and hierarchy
+- `cinematic.css` owns stationary radial graphite light, a copper key light, subtle grain and an understated static contour field. `style.css` owns base responsive structure and semantic states. `learn.css` scopes the lesson. `constellation.css` is appended after the existing layers; Phase 03 changes only lookup-state presentation, subtle atmospheric light, scrollbar and selected-node emphasis; approved composition is unchanged.
+- Integrated search surface uses charcoal/graphite; copper button uses light text, distinct hover/active tones, visible peach focus and existing bounded magnetic content. Radio selection remains native and keyboard-accessible. Preserve the 2.0.2 reduced-motion specificity fix.
+- Metric groups and record tables use graphite and charcoal with thin warm-neutral separators. Active tab and record filters are copper. Copy feedback stays green. Tables and long TXT values wrap on small screens.
+- TTL charts and ordinary duration bars use copper; the computed `.is-fastest` card retains the restrained semantic highlight. No change to chart values, comparison calculations, or rank logic.
+- History is a compact ledger; status text is semantic and always explicit. The environment control and demo/source labels stay visible.
+- Learn uses copper-lit SVG node surfaces, fine orbital paths and copper packet trails. The existing referral-correct route, stage labels, playback, pause and reset remain. Educational labels must not be removed.
 
-| Use | Family | Treatment |
+## Signature artwork
+
+`sphere.js` retains projected 3D geometry, fixed key lighting, occlusion, cursor inertia, and cached 2D shading. The Copper material uses a dark graphite/green-black body, warm rim/specular band and silver-copper points. 3600 candidate points use a deterministic unit-sphere density mask to suggest a structured, non-geographic network; existing visibility and depth tests remain. Three oblique orbits are thinner metallic trails with depth occlusion. Three packets use small warm pinpoints and a restrained halo. Only geometry and paint parameters changed; no DNS data enters the renderer.
+
+Performance architecture unchanged: one animation loop, 30fps maximum paint cadence, DPR cap 1.75, cached surface capped at 640 squared texels, bounded input inertia, visibility/size/observer pause, system-reduced motion and SVG fallback. The additional `assets/copper-contours.svg` is static, with no JavaScript or second animation loop. Avoid heavy gradients with animated blur, videos, real-time 3D engines or remote textures.
+
+## Accessibility and QA
+
+The official solid-color pairs were measured using relative luminance: primary on obsidian 16.36:1, secondary on obsidian 8.70:1, copper on obsidian 7.28:1, primary on graphite 12.75:1, secondary on graphite 6.78:1, copper on graphite 5.68:1, primary on charcoal 14.66:1, button text on deep copper 9.61:1, button text on hover copper 6.33:1. These are token checks, not a complete WCAG audit of composited gradients, all disabled states or assistive technology.
+
+Retain native controls, labels, focus indicators, status text, source labels and reduced-motion support. Review all six views at 320/390/768/1024/1440px, including long TXT, keyboard tabs and authoritative stage. See VERIFICATION for observed evidence and constraints.
+
+## Phase 02 — DNS Constellation
+
+The constellation extends the current copper material rather than redesigning the homepage. The scene is a charcoal/graphite field, subtly dotted, with thin copper rings and links. The queried domain uses the largest layered circular control; type hubs use medium copper-rimmed controls with real group counts; record leaves are smaller numbered controls. The selected node and its logical membership edges use the brighter `#EDBB95` / `#E8AF89` highlights. The inspector is a graphite/charcoal surface with typographic fields and quiet separators; technical values use mono, wrap and remain selectable. Semantic status and demonstration markers remain independent of the copper selection color.
+
+On stage widths below 590px the overview contains only populated type hubs; selecting one opens a focused radial group. The inspector stacks under the graph at the smaller viewport breakpoint. Desktop uses a domain, group and answer ring with a maximum of three answers per type page. All records are accessible using paging or the original table. Native buttons have measured 46px minimum graph targets for the tested five widths; keyboard focus uses a 2px high-contrast peach outline. Focus, pressed state, live-region selection announcements and keyboard navigation must be preserved.
+
+SVG paths are decorative, aria-hidden membership edges; no physical topology, coordinates, network traffic or inferred alias chains. A single 48-second copper orbit is decorative rather than a simulated request. It pauses when hidden/offscreen or manually paused; reduced-motion disables the orbit and transitions. Selection updates stable geometry without restarting the orbit. Long domains truncate only in the central control; the full domain remains in the inspector and accessible name. Keep the record table as the alternative representation.
+
+
+## Phase 03 — cinematic search motion specification
+
+The palette, typefaces and layouts are unchanged. Pending is a UI state, not a measured stage of DNS resolution. It begins only after successful validation and ends on request settlement or cancellation.
+
+| State | Presentation | Timing / constraint |
 | --- | --- | --- |
-| Editorial headings | Manrope, weight 300 | Large, open line rhythm with restrained negative tracking |
-| Controls and prose | Inter | Clear size hierarchy, regular/medium emphasis |
-| Domains, records and technical labels | JetBrains Mono | Selectable text, preserved data and predictable alignment |
+| Idle | Calm existing sculpture and orbit | Original rotation, no lookup energy |
+| Validated/pending | Copper button and border, spinner, visible source-preserving pending caption | Immediate semantic feedback; no forced wait |
+| Sustained pending | Copper sweep, subtle atmosphere, eased particle light and orbital convergence | 100–120 ms decorative onset; convergence ≤3.5%, speed ≤1.55× idle, extra particle alpha ≤.12 |
+| Returned response | Content visible from first render; readable stagger of metrics and record rows | Container 260 ms from .94 opacity; rows 290 ms from .90 opacity, 16 ms step capped at 112 ms |
+| Returned DNS error or transport failure | Immediate stable existing failure presentation | No successful-result entrance; pending energy reset to zero |
+| Aborted / reduced motion | Remove pending treatment or suppress decorative motion | Request owner controls pending state; reduced motion does not alter request execution |
 
-Google Fonts are optional and requested with swap behavior. System sans-serif and monospace fallbacks keep the interface usable when external fonts fail. Avoid making a precise glyph width essential to form usability.
+Canvas still uses the existing 30fps render ceiling, DPR ≤1.75, cached surface and single frame scheduler. Rim light receives a very small warm lift; no extra textures, Canvas, animation framework or large blur layers. User pause, document-hidden and offscreen checks take priority. The thin scrollbar now uses `#514239` against Obsidian rather than bright copper. Selected constellation paths use `#EDBB95`, width 1.85px, and selected nodes use a restrained ring. Wide graph height uses `min(590,max(498,round(width*.69)))`, formerly 520–630px; compact geometry stays 352px, node dimensions and relationships are unchanged. Mobile pending button gives spinner and label sufficient room without changing its idle dimensions. Accessibility, visible focus, native controls and source labels have priority over spectacle.
 
-The hero heading remains two lines: **BEYOND / THE DOMAIN.** Each line has a mask wrapper for its entrance. Search controls remain in the normal document flow. Secondary-view headings are approximately 34–49px; Learn uses approximately 48–56px on desktop. Technical values have stronger emphasis than metadata, without turning every metric into a separate floating card.
 
-Key reading sizes after the 2.0.1 polish are:
+## Phase 04 — Atlas Lab / 01
 
-| Content | Desktop | Mobile, up to 700px |
-| --- | --- | --- |
-| Hero description | 16px | 14px |
-| Form labels | 12px | 11px |
-| Record values / TTL | 14px / 13px | 13px / 12px |
-| Table headings / result tabs | 12px / 14px | 12px / 13px |
-| Duration and record-count metrics | 34px | 30px |
-| Metric metadata and informational notes | 12px | 12px |
+The original Learn lesson stays intact. A native **Explore Atlas Lab** shortcut focuses the new section heading and scrolls to the lab below the resolution path; no new primary navigation or route. A split scientific workbench uses existing graphite `#1A2324`, charcoal `#141413`, obsidian `#020403` and restrained copper `#C98C68` marks, with a thin copper-neutral border, square-edged surfaces, static radial material depth, and a quiet ledger. Manrope headings, Inter interface labels and JetBrains Mono time/count data inherit the existing type tokens.
 
-Tabular numerals stabilize numeric values. Small figure indices and decorative labels remain subordinate; do not reuse their size for DNS answers or critical state information.
+The SVG circular TTL instrument has a 60-tick outer scale, copper arc from the actual remaining/stored lifetime ratio, accessible textual readout and semantic state text. No-cache/expired/zero all show a depleted arc, but distinct labels explain why. `#AFD0BE` indicates valid cached answers/hits, `#D5BF9C` expiration or TTL zero, `#C98C68` a fresh-query event; text does not rely on color alone. Track and decorative strokes are not interpreted as live data. The control area uses native labeled number inputs, full-height buttons (44px minimum), visible focus, explicit applied-TTL helper, and a query CTA. A simplified three-node route highlights client/resolver only for a hit and both links for a miss. Route illumination is last-query state; an optional 850ms pulse is purely illustrative, no latency measurement. State changes are immediate.
 
-## Composition and surfaces
+Above 650px the instrument and resolver workbench sit side by side; at 650px and below they stack. Timeline rows wrap at phone widths; scrollable event region is keyboard-focusable and capped to the last 40 events. Counters retain all queries. Keep the existing lesson and all other UI layouts unchanged. The dial transitions only its arc (160ms), and route pulses are canceled on hiding, repeated queries, destroy or reduced-motion preference. System reduced motion also suppresses scoped CSS transitions. The clock is functional data, not decorative motion, so it continues if the learner starts it even in reduced motion. No new canvas/RAF loop, font or texture.
 
-The final layer uses a maximum page width of 1424px with responsive side margins. The desktop hero balances editorial copy/search with the sphere. At narrower widths it stacks the artwork below the functional content. Keep the complete form usable on a standard laptop; do not introduce large empty bands to accommodate animation.
 
-Use 1px borders and small radii where useful: roughly 3px for compact controls, 4–5px for analytical surfaces and up to 7px for the integrated search or environment dialog. Tables and structural dividers remain square. Avoid applying an identical rounded-container pattern to every section.
+## Phase 05 — Command Palette
 
-The `cinematic.css` layer loads last and owns the Phase 02 atmosphere and composition. The existing `style.css` remains responsible for the underlying component and responsive foundations. `learn.css` owns its lesson layout and SVG presentation. Keep changes within these boundaries to make future tuning predictable.
+A compact native modal provides quick access without replacing the four approved navigation links. Its only persistent element is the outlined 44px minimum search-icon trigger alongside the environment control; the keyboard hint is shown on larger desktop layouts. On the smallest phones the environment icon is hidden (its mode label and button remain), so both controls and brand fit on the original header row. Tablet spacing is adjusted only to accommodate the new control.
 
-## Components
+- Dialog width up to 560px, centered and capped by the dynamic viewport; a scrollable list handles short viewports without clipping keyboard access. The search field, header and keyboard hints stay visible. Graphite (#1A2324) to charcoal (#141413) material, obsidian (#020403) input, restrained copper border/highlight (#C98C68 / #5F2E1B), primary #E8E5DF and secondary #A4AAA7. No backdrop blur or neon; a dark translucent backdrop isolates the modal. Typography remains Manrope / Inter / JetBrains Mono with existing system fallbacks.
+- Native SVG line icons and 54px minimum command rows, selected state outlined in copper. Disabled commands remain readable and show an explanation; disabled rows are not keyboard execution targets. No-match state has meaningful alias suggestions. The active option is communicated through `aria-activedescendant` and `aria-selected`, not color alone. Visible focus ring on trigger/close and copper focus-within border on the search field.
+- Native `dialog.showModal()` prevents background interaction. Escape, deliberate backdrop click, same shortcut and explicit close restore opener focus (or the persistent trigger if the opener is unavailable); command execution sends focus to the chosen destination. Tab stays in the modal. A filtered list is immediately available; no artificial delay or request on opening.
+- CSS-only 180ms opacity/translate/scale transitions with `display`/`overlay` discrete transition enhancement. No extra Canvas loop, JS motion timers or heavy filter. Closed dialog cannot receive pointer input. Reduced motion disables these transitions and transforms while keeping all interactions. Use viewport-relative limits rather than a fixed height; do not redesign earlier surfaces.
 
-### Identity and navigation
+## 3.5.0 compatibility extension
 
-The minimalist overlapping-orbit wordmark and restrained DNS Atlas lettering form the identity. The navigation is Lookup, Compare, History and Learn. Its animated underline follows the current link; `aria-current` remains the semantic authority. The environment button has a real mode-selection function and keeps demonstration/live state visible.
+The approved Obsidian/Copper palette, typography, motion, page composition and modules remain unchanged. SOA uses the same record selector and type label language as the other six types. Live ALL is visibly disabled with an explanation; A is the default. Unknown history status uses neutral styling and “Not reported”; unknown count displays an em dash. Missing ownership is textual, not invented. The constellation uses seven evenly spaced type hubs (360°/7), leaves bounded by the sector, unchanged 44px+ interactive target sizes and the existing compact focused-group layout. Only these compatibility-driven UI changes were introduced; no new visual feature.
 
-### Search
 
-The domain input, Analyze button and record selector form one integrated surface. Focus changes the border and a restrained surrounding outline without shifting layout. The Analyze arrow remains directional feedback. Selection of A, AAAA, MX, NS, CNAME, TXT or All uses labeled native controls.
+## 3.6.0 Live ALL extension
 
-Analyze uses a stable gradient overlay with a changing background color so hover and press feedback interpolate. Its visible keyboard outline is 2px with a 4px offset. A precise-pointer hover moves the arrow 2px diagonally; reduced motion suppresses that movement. The label is 14px on desktop and 13px on mobile, with respective minimum button heights of 44px and 42px. The magnetic content interaction keeps the hitbox stationary. Mobile domain text is 14px and record selectors retain a 32px minimum height.
-
-**2.0.2 maintenance, 10 December 2026:** the reduced-motion rule now uses `.analyze-button:hover:not(:disabled) .button-arrow`, matching the fine-pointer hover specificity so its later `transform: none` wins. This is the only runtime change; the 2.0.1 polish, normal interactions, architecture and dependencies remain intact. Current browser checks passed normal hover/focus behavior, populated records/comparisons without horizontal overflow at 320/390/768/1024/1440px, and authoritative-stage selection in Learn at 320px. Source cascade review establishes the selector correction, while all 35 existing tests, including motion lifecycle coverage, pass; OS/browser reduced-media emulation was unavailable and was not performed.
-
-The request-state line and loading orbital graphic indicate a pending response. They contain no percentages, server-stage completion claims or fabricated timings. Demonstration responses resolve immediately, so they may not visibly show loading; do not slow them for visual effect.
-
-### Results and analysis
-
-Group actual query duration, record count, status and resolver information into a compact metric strip. Use selective surfaces for grouping, not decoration. Records sit in a structured table with thin row separators, visible TTLs and explicit copy/expand controls. Keep long IPv6 and TXT values selectable and able to wrap.
-
-Tabs expose records and analysis. Type filtering preserves empty versus failed status. Analysis is derived from returned availability, TTL ranges and response timing. Copy feedback changes presentation without replacing accessible names. Expanding a record changes `aria-expanded` immediately; closing presentation may finish before the row becomes hidden.
-
-### Resolver comparison
-
-Three compact resolver groups use recognizable G, cloud and Q9 identifiers with full text names and addresses. These are UI identifiers, not a claim of official logo endorsement. Chart lengths use the returned duration relative to that comparison's scale. Text supplies each value and status, so bars are not the only information channel.
-
-Fastest highlighting is computed from successful measured responses, including ties. Sample mode explicitly labels the result as fastest in the sample. Failures and missing durations cannot receive a fastest label. Answer values and TTL differences stay distinguishable in the side-by-side comparison.
-
-The existing `.is-fastest` class receives a restrained brighter border, an inset top edge and stronger duration text. It is never assigned by resolver identity or a CSS position. Value groups reserve 60px at widths up to 960px and 53px up to 700px so wrapped fastest labels can coexist with aligned charts; recheck that alignment after typography changes.
-
-### History
-
-History is a dense ledger with clear domain/scope, local date/time, status, available record count and an explicit retrieval action. Search, status filters and refresh remain visible. Sample history and session memory are labeled; they must never be presented as persistent database storage.
-
-### Educational resolution
-
-Learn uses softly illuminated spherical graphite enclosures, fine orbital contours and distinct client/resolver/server glyphs. Upper-left rim light provides depth without heavyweight 3D geometry. Native stage buttons sit below their matching SVG nodes.
-
-There is one SVG model. At less than 540px of diagram width it reprojects into three upper nodes and two lower nodes, with the authoritative server retained. The packet and visible connection share the same quadratic curve. Root and TLD referrals return to the recursive resolver before it asks the next server; the picture must not imply those servers forward the query to one another.
-
-The refined packet is a small core with a short, fading trail aligned to the curve's tangent. Its opacity fades at both ends of each segment so it does not rest over a server glyph. Active-node rims, contours and orbital strokes transition softly. The lesson uses its existing paint loop and timing; this material refinement adds no animation scheduler or query-state claim.
-
-The conceptual cold-cache disclosure remains adjacent to the diagram. Stage selection, Next, Play/Pause, Reset and replay keep their existing meanings. Cached answers and the RFC sources remain part of the lesson.
-
-## Signature sphere
-
-`sphere.js` uses Canvas 2D with projected three-dimensional geometry. A cached diffuse surface creates the volume. The rendering order is distant orbital geometry, the opaque shaded body, visible surface contours/particles and near orbital geometry. That order supplies real occlusion rather than stacking all lines over a transparent circle.
-
-The sculpture has a fixed directional light, slowly rotating surface detail, sparse network connections, inertial pointer response and purposeful travelling orbital particles. It is abstract artwork, not a map, server distribution, geographic location or live DNS traffic. The matching static SVG remains available when Canvas cannot initialize.
-
-The final polish makes grazing particles smaller and dimmer, keeps near-facing points crisp, strengthens the lit rim and refines contour/orbit stroke weight and ribbon opacity. Rounded line joins soften the orbital material. The geometry, 1,560 surface-particle count, rotation rates and cursor damping are unchanged, and the static fallback reflects the refined material.
-
-Rendering is capped at 30fps and a device pixel ratio of 1.75. Geometry/projection buffers are reused and lighting is cached on resize. The canvas exposes `data-render-count`, `data-render-ms`, `data-dpr` and `data-motion-state` for development inspection. Render time is a measured draw-cost diagnostic, not an overall device-performance benchmark or application metric.
-
-A zero-size canvas also suspends its frame scheduler and surface-cache work. Resize reconciliation resumes it when dimensions return, including the tested fallback without `IntersectionObserver`; unavailable layout reports `offscreen` rather than `running`.
-
-## Motion foundation
-
-| Motion | Current implementation | Constraint |
-| --- | --- | --- |
-| Hero entrance | CSS masks and staggered transform/opacity reveals | Controls do not wait for completion |
-| View transition | Cancellable Web Animations, about 360ms | New semantic state is already active |
-| Data reveals | Brief transform/opacity, 20ms stagger capped at 140ms | Do not change response order or values |
-| Chart reveal | Scale presentation, about 540ms | Returned width remains the data authority |
-| Record disclosure | Cancellable height/padding/opacity, about 250ms | Rapid reversals cannot hide a reopened row |
-| Navigation underline | About 320ms | Follows current navigation and resize |
-| Magnetic button content | Precise pointer only, maximum 3px | Hit target remains stationary; no idle loop |
-| Copy acknowledgement | Temporary success treatment | Accessible label and copied data remain intact |
-| Sphere | 30fps maximum, slow continuous rotation | Pause offscreen, hidden, user-paused or reduced motion |
-| Lesson packet | User-started, 30fps painting maximum | Pause offscreen/hidden; no travelling packet with reduced motion |
-
-Shared motion lives in `motion.js`; sphere and lesson lifecycles remain within their modules. CSS defines the entrance/loading styles. No GSAP or 3D framework is required. Hidden-tab and reduced-motion changes settle active interface presentation. Unsupported animation APIs leave working static controls.
-
-## Accessibility and verification
-
-Preserve semantic landmarks, field labels, native buttons, status text, live-region feedback, visible focus, tab keyboard behavior and the skip link. Do not move focus simply to demonstrate an animation. Touch layouts retain usable control targets and readable authoritative-stage labeling.
-
-Before accepting a future visual change, inspect real content at desktop, laptop, tablet and 320/390px mobile widths. Check page overflow, long records, focused controls, font failure, reduced motion, Canvas failure and all query-state treatments. The approved reference guides visual judgment; technical data and controls retain their functional authority.
-
-The Phase 02 review inspected homepage, populated results, comparison, history and Learn in Chromium. Independent 320/390/768/1024/1440px frames showed no horizontal page overflow for the populated All-records results and comparison. The nominal 1024×768 laptop frame kept the search controls visible; at 320px the lesson's three-plus-two projection kept the authoritative stage accessible. [PROGRESS.md](./PROGRESS.md) contains exact measurements, observed interaction checks and links to the seven delivered screenshot paths.
-
-The targeted 2.0.1 browser pass revisited the view controls and repeated populated 11-record `atlas.test` results/comparison checks at all five widths without horizontal page overflow. The full regression suite passes **35 tests**, including five sphere tests covering the added zero-size fallback lifecycle. This does not replace a formal contrast or assistive-technology audit.
-
-The final polish renderer reported a rolling draw-cost sample of **1.15ms at DPR 1** in cloud Chromium; offscreen suspension and pause/resume were observed. The earlier Phase 02 sample was 1.01ms. These individual local observations are not comparable performance benchmarks or evidence for other devices. Hidden-tab, system reduced-motion and failed-Canvas handling were verified by targeted unit tests, not OS/browser UI testing. Firefox, Safari, assistive technologies and physical-device performance were not tested. Preserve those evidence limits when reporting the result.
+Keep the Copper Edition palette and existing component hierarchy. Live ALL uses the existing record selector; A remains the default. The four dashboard metrics retain their existing styling: aggregate browser elapsed time replaces the single resolver duration, and resolver provenance points to the individual outcome disclosure. The outcome rows use native details/summary, original semantic badges, mono timings and responsive wrapping. Missing values remain explicit; errors never use the success style. Record filters, TTL chart, seven-group Constellation, cinematic pending lifecycle, Learn, Atlas Lab, and Command Palette are reused rather than redesigned. The comparison dropdown continues to disable ALL in Live mode.
