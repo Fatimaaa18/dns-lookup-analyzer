@@ -84,13 +84,14 @@
                 <legend class="sr-only">DNS record type</legend>
                 <span class="record-selector-label" aria-hidden="true">RECORD TYPE</span>
                 <div class="record-options">
-                  <label><input type="radio" name="record_type" value="ALL" checked><span>All</span></label>
+                  <label data-demo-only><input type="radio" name="record_type" value="ALL" checked><span>All</span></label>
                   <label><input type="radio" name="record_type" value="A"><span>A</span></label>
                   <label><input type="radio" name="record_type" value="AAAA"><span>AAAA</span></label>
                   <label><input type="radio" name="record_type" value="MX"><span>MX</span></label>
                   <label><input type="radio" name="record_type" value="NS"><span>NS</span></label>
                   <label><input type="radio" name="record_type" value="CNAME"><span>CNAME</span></label>
                   <label><input type="radio" name="record_type" value="TXT"><span>TXT</span></label>
+                  <label data-live-only hidden><input type="radio" name="record_type" value="SOA" disabled><span>SOA</span></label>
                 </div>
               </fieldset>
               </div>
@@ -118,7 +119,7 @@
       <div class="section-intro"><div><p class="eyebrow">ONE DOMAIN. THREE PERSPECTIVES.</p><h1 id="compare-title" class="section-heading">Resolver comparison.</h1></div><p class="section-description">Compare response times and answer sets across Google, Cloudflare, and Quad9.</p></div>
       <form id="compare-form" class="compare-form" novalidate>
         <div class="compare-input-wrap"><label class="form-label" for="compare-domain">DOMAIN TO COMPARE</label><div class="search-field"><svg class="icon domain-icon" aria-hidden="true"><use href="#i-globe"/></svg><input id="compare-domain" name="domain" type="text" placeholder="example.com" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" aria-describedby="compare-error" required maxlength="254"></div></div>
-        <div class="compare-type-wrap"><label class="form-label" for="compare-type">RECORD TYPE</label><select id="compare-type" name="record_type"><option value="A">A — IPv4 address</option><option value="AAAA">AAAA — IPv6 address</option><option value="MX">MX — Mail exchange</option><option value="NS">NS — Name server</option><option value="CNAME">CNAME — Alias</option><option value="TXT">TXT — Text</option><option value="ALL">All records</option></select></div>
+        <div class="compare-type-wrap"><label class="form-label" for="compare-type">RECORD TYPE</label><select id="compare-type" name="record_type"><option value="A">A — IPv4 address</option><option value="AAAA">AAAA — IPv6 address</option><option value="MX">MX — Mail exchange</option><option value="NS">NS — Name server</option><option value="CNAME">CNAME — Alias</option><option value="TXT">TXT — Text</option><option value="SOA" data-live-only hidden disabled>SOA — Start of authority</option><option value="ALL" data-demo-only>All records</option></select></div>
         <button class="button button-primary" type="submit"><span class="button-content"><span class="submit-label">Compare resolvers</span><svg class="icon button-arrow" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span><span class="button-spinner" aria-hidden="true"></span></button>
       </form>
       <p id="compare-error" class="form-error" role="alert" hidden></p>
@@ -128,7 +129,7 @@
 
     <section id="history-view" class="view workspace-view" hidden aria-labelledby="history-title">
       <div class="section-intro"><div><p class="eyebrow">A RECORD OF YOUR EXPLORATIONS</p><h1 id="history-title" class="section-heading">Search history.</h1></div><p class="section-description" id="history-description">Revisit a domain. Retrieve a previous response and inspect its records and query details.</p></div>
-      <div class="history-toolbar"><div class="filter-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><label class="sr-only" for="history-search">Search history by domain</label><input id="history-search" type="search" placeholder="Filter by domain…" autocomplete="off"></div><div class="history-status-filter"><label for="history-status">Status</label><select id="history-status"><option value="all">All statuses</option><option value="success">Successful</option><option value="partial">Partial</option><option value="no_records">No records</option><option value="nxdomain">Domain not found</option><option value="timeout">Timed out</option><option value="error">Failed</option></select></div><button id="history-refresh" type="button" class="icon-button" aria-label="Refresh history"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
+      <div class="history-toolbar"><div class="filter-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><label class="sr-only" for="history-search">Search history by domain</label><input id="history-search" type="search" placeholder="Filter by domain…" autocomplete="off"></div><div class="history-status-filter" data-demo-only><label for="history-status">Status</label><select id="history-status"><option value="all">All statuses</option><option value="success">Successful</option><option value="partial">Partial</option><option value="no_records">No records</option><option value="nxdomain">Domain not found</option><option value="timeout">Timed out</option><option value="error">Failed</option></select></div><button id="history-refresh" type="button" class="icon-button" aria-label="Refresh history"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
       <p id="history-mode-note" class="mode-note"><span class="mode-dot" aria-hidden="true"></span><span>Sample history and this session’s demo lookups. Not a saved database.</span></p>
       <div id="history-content" aria-live="polite"></div>
     </section>

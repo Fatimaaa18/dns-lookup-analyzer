@@ -14,6 +14,7 @@ const comparisonInitial = $('#compare-content').innerHTML;
 const allowedViews = ['lookup','compare','history','learn'];
 const motion = initMotion({nav:$('.main-nav')});
 const isSuccessful = result => ['success','no_records'].includes(result.status);
+const displayRecordTypes = data => [...new Set([...RECORD_TYPES, ...(data?.recordType && data.recordType !== 'ALL' ? [data.recordType] : []), ...(data?.records || []).map(record => record.type)])];
 const number = value => value == null || !Number.isFinite(Number(value)) ? '—' : new Intl.NumberFormat(undefined, {maximumFractionDigits:2}).format(value);
 const duration = value => value == null ? 'Not reported' : `${number(value)} ms`;
 const ttl = value => value == null ? 'Not reported' : `${number(value)} s`;
@@ -101,7 +102,11 @@ async function runLookup(event) {
   const input = $('#domain-input');
   const validated = validateDomain(input.value);
   if (!validated.valid) { setError(input,$('#lookup-error'),validated.error); input.focus(); return; }
-  const type = new FormData(form).get('record_type') || 'ALL';
+  const type = new FormData(form).get('record_type') || (api.mode === 'demo' ? 'ALL' : '');
+  if (api.mode === 'live' && (!type || type === 'ALL')) {
+    setError(input,$('#lookup-error'),'Live API mode queries one record type at a time. Select A, AAAA, MX, NS, CNAME, TXT, or SOA.');
+    return;
+  }
   input.value = validated.domain;
   setError(input,$('#lookup-error'),'');
   const controller = request('lookup');
@@ -154,8 +159,9 @@ function renderLookup() {
 
 function renderRecords(animate=true) {
   const data = state.lookup;
+  const visibleTypes = displayRecordTypes(data);
   const records = data.records.map((record,index) => ({...record,index})).filter(record => state.recordFilter === 'ALL' || record.type === state.recordFilter);
-  const filters = ['ALL',...RECORD_TYPES].map(type => {
+  const filters = ['ALL',...visibleTypes].map(type => {
     const count = type === 'ALL' ? data.records.length : data.records.filter(record => record.type === type).length;
     return `<button type="button" class="filter-button" aria-pressed="${state.recordFilter === type}" data-record-filter="${type}">${type === 'ALL' ? 'All records' : type}<span class="filter-count">${count}</span></button>`;
   }).join('');
@@ -180,17 +186,18 @@ function renderRecords(animate=true) {
     const [title,description] = emptyMessages[selectedStatus] || emptyMessages.unknown;
     content = emptyMarkup(title,description,{failure:failed,glyph:failed ? 'alert' : 'search'});
   }
-  $('#records-panel').innerHTML = `<div class="table-toolbar"><h2>Resource records</h2><button type="button" class="text-button" data-action="copy-all" ${data.records.length ? '' : 'disabled'}>${icon('copy')}Copy all records</button></div><div class="record-filter-group" role="group" aria-label="Filter displayed records">${filters}</div>${content}<div class="records-summary" aria-label="Record availability">${RECORD_TYPES.map(type => `<span><code>${type}</code>${status(data.recordStatus[type]?.status || 'unknown')}</span>`).join('')}</div><p class="info-note">${icon('info')}<span>TTL is shown in seconds. Expand a record for its complete value and caching context.</span></p>`;
+  $('#records-panel').innerHTML = `<div class="table-toolbar"><h2>Resource records</h2><button type="button" class="text-button" data-action="copy-all" ${data.records.length ? '' : 'disabled'}>${icon('copy')}Copy all records</button></div><div class="record-filter-group" role="group" aria-label="Filter displayed records">${filters}</div>${content}<div class="records-summary" aria-label="Record availability">${visibleTypes.map(type => `<span><code>${type}</code>${status(data.recordStatus[type]?.status || 'unknown')}</span>`).join('')}</div><p class="info-note">${icon('info')}<span>TTL is shown in seconds. Expand a record for its complete value and caching context.</span></p>`;
   if (animate) motion.refresh($('#records-panel'));
 }
 
 function renderAnalysis() {
   const data = state.lookup;
+  const visibleTypes = displayRecordTypes(data);
   const returnedTTL = data.records.filter(record => record.ttl != null);
-  const chartGroups = RECORD_TYPES.map(type => ({type,values:returnedTTL.filter(record => record.type === type).map(record => record.ttl)})).filter(group => group.values.length);
+  const chartGroups = visibleTypes.map(type => ({type,values:returnedTTL.filter(record => record.type === type).map(record => record.ttl)})).filter(group => group.values.length);
   const maxTTL = Math.max(0,...returnedTTL.map(record => record.ttl));
   const minTTL = returnedTTL.length ? Math.min(...returnedTTL.map(record => record.ttl)) : null;
-  $('#analysis-panel').innerHTML = `<div class="analysis-grid"><section class="analysis-section"><h2>Record availability.</h2><p>What the response tells us, record by record. Missing data and unsuccessful queries are shown separately.</p><div>${RECORD_TYPES.map(type => `<div class="availability-row"><code>${type}</code><div class="availability-right"><span class="availability-count">${number(data.records.filter(record => record.type === type).length)}</span>${status(data.recordStatus[type]?.status || 'unknown')}</div></div>`).join('')}</div></section><section class="analysis-section"><h2>Time to live.</h2><p>Cache lifetimes reported in this response. Each bar shows the longest returned TTL for that record type.</p>${chartGroups.length ? `<div class="ttl-chart" role="img" aria-label="Returned TTL ranges by record type. ${escape(chartGroups.map(group => `${group.type}: ${Math.min(...group.values)} to ${Math.max(...group.values)} seconds`).join('; '))}">${chartGroups.map(group => {
+  $('#analysis-panel').innerHTML = `<div class="analysis-grid"><section class="analysis-section"><h2>Record availability.</h2><p>What the response tells us, record by record. Missing data and unsuccessful queries are shown separately.</p><div>${visibleTypes.map(type => `<div class="availability-row"><code>${type}</code><div class="availability-right"><span class="availability-count">${number(data.records.filter(record => record.type === type).length)}</span>${status(data.recordStatus[type]?.status || 'unknown')}</div></div>`).join('')}</div></section><section class="analysis-section"><h2>Time to live.</h2><p>Cache lifetimes reported in this response. Each bar shows the longest returned TTL for that record type.</p>${chartGroups.length ? `<div class="ttl-chart" role="img" aria-label="Returned TTL ranges by record type. ${escape(chartGroups.map(group => `${group.type}: ${Math.min(...group.values)} to ${Math.max(...group.values)} seconds`).join('; '))}">${chartGroups.map(group => {
     const min = Math.min(...group.values), max = Math.max(...group.values);
     return `<div class="ttl-chart-row"><code>${group.type}</code><div class="chart-track" aria-hidden="true"><div class="chart-fill" style="--bar:${maxTTL ? max/maxTTL*100 : 0}%"></div></div><span class="ttl-chart-value">${min === max ? number(max) : `${number(min)}–${number(max)}`} s</span></div>`;
   }).join('')}</div><p class="analysis-footnote">Returned range: <strong>${number(minTTL)}–${number(maxTTL)} seconds.</strong> ${returnedTTL.length} of ${data.records.length} records included a TTL. A shorter TTL allows caches to expire sooner; it does not indicate a configuration problem.</p>` : '<div class="empty-state"><h2>No TTL data.</h2><p>TTL analysis becomes available when a response includes records with TTL values.</p></div>'}</section></div><div class="performance-note"><section><h2>The query, in context.</h2><span class="performance-number">${number(data.durationMs)}${data.durationMs == null ? '' : '<small>ms</small>'}</span><p>${data.durationMs == null ? 'The API did not include a response duration.' : `${data.isDemo ? 'This sample response includes' : 'The API reported'} a query duration of ${duration(data.durationMs)}. A single measurement describes this query; it is not a measure of overall DNS reliability.`}</p></section><section><h2>Why caching matters.</h2><p>Resolvers can reuse answers until their cache lifetime expires. A cached response can avoid upstream queries, so query time varies with the resolver, network conditions, and cache state. Returned TTLs may represent remaining cache time.</p><p style="margin-top:14px">DNS Atlas displays returned records and timing metadata. It does not infer DNS health, cache hits, or the path taken by this query.</p><p style="margin-top:14px"><a class="analysis-source-link" href="https://www.rfc-editor.org/rfc/rfc1035.html#section-3.2.1" target="_blank" rel="noopener noreferrer">TTL definition · RFC 1035</a></p></section></div>`;
@@ -216,6 +223,10 @@ async function runCompare(event) {
   if (!validated.valid) {setError(input,$('#compare-error'),validated.error);input.focus();return;}
   input.value = validated.domain;
   const type = $('#compare-type').value;
+  if (api.mode === 'live' && (!type || type === 'ALL')) {
+    setError(input,$('#compare-error'),'Live API mode compares one record type at a time. Choose A, AAAA, MX, NS, CNAME, TXT, or SOA.');
+    return;
+  }
   setError(input,$('#compare-error'),'');
   const controller = request('compare');
   setBusy(form,true,'Comparing…');
@@ -260,7 +271,8 @@ function renderComparison() {
   const sameAnswers = signatures.length >= 2 && signatures.every(signature => signature === signatures[0]);
   const hasDifferences = signatures.length >= 2 && !sameAnswers;
   const summary = successful.length < 2 ? 'At least two successful responses are needed to compare answer sets.' : sameAnswers ? `The ${successful.length} successful resolvers returned matching answer sets. TTLs and response times may still differ.` : 'The successful resolvers returned different answer sets. Compare their values below; a difference alone does not identify a fault.';
-  const types = RECORD_TYPES.filter(type => data.results.some(result => result.records.some(record => record.type === type)));
+  const allTypes = [...new Set([...RECORD_TYPES, ...data.results.flatMap(result => result.records.map(record => record.type))])];
+  const types = allTypes.filter(type => data.results.some(result => result.records.some(record => record.type === type)));
   const fastestLabel = fastest.length > 1 ? 'TIED FASTEST' : 'FASTEST';
   $('#compare-content').innerHTML = `<div class="comparison-head"><div><h2>${escape(data.domain)}</h2><p>${escape(data.recordType === 'ALL' ? 'All record types' : `${data.recordType} records`)} · ${escape(time(data.queriedAt).full)}</p></div>${source(data.isDemo)}</div><div class="comparison-rows" role="list" aria-label="Resolver response times">${data.results.map(result => {
     const winner = fastest.includes(result);
@@ -291,8 +303,9 @@ async function loadHistory() {
 }
 function renderHistory() {
   if (state.historyStatus !== 'success') return;
-  const query = $('#history-search').value.trim().toLowerCase(), filter = $('#history-status').value;
-  const entries = state.history.map((entry,index)=>({...entry,index})).filter(entry=>(!query || entry.domain.toLowerCase().includes(query)) && (filter === 'all' || entry.status === filter));
+  const query = $('#history-search').value.trim().toLowerCase();
+  const filter = api.mode === 'live' ? 'all' : $('#history-status').value;
+  const entries = state.history.map((entry,index)=>({...entry,index})).filter(entry=>(!query || entry.domain.toLowerCase().includes(query)) && (filter === 'all' || entry.status === 'unknown' || entry.status === filter));
   if (!entries.length) {
     const filtered = query || filter !== 'all';
     $('#history-content').innerHTML = emptyMarkup(filtered ? 'No matching lookups.' : 'Your next discovery starts here.',filtered ? 'Try a different domain or status, or clear the filters to see the complete history.' : api.mode === 'demo' ? 'Run a demonstration lookup to add a response to this session.' : 'Your API has not returned any saved lookups yet. Run a query to get started.',{glyph:'clock',action:`<button type="button" class="button button-secondary" data-action="${filtered ? 'clear-history-filters' : 'new-lookup'}">${filtered ? 'Clear filters' : 'Start a lookup'}</button>`});
@@ -345,8 +358,30 @@ function updateEnvironment() {
   const live = api.mode === 'live';
   document.body.classList.toggle('live-mode',live);
   $('#environment-label').textContent = live ? 'Live API mode' : 'Demo mode';
-  $$('[data-mode-note]').forEach(node=>{node.textContent=live ? 'Queries use the configured API. Service availability is not yet verified.' : 'Demonstration data. No live DNS queries.';});
-  $('#history-mode-note span:last-child').textContent = live ? 'History is retrieved from your configured Flask API. Dates use your local time.' : 'Sample history and this session’s demo lookups. Not a saved database.';
+  $$('[data-demo-only]').forEach(el => {
+    el.hidden = live;
+    const control = el.matches('input,option,select') ? el : $('input,option,select', el);
+    if (control) control.disabled = live;
+  });
+  $$('[data-live-only]').forEach(el => {
+    el.hidden = !live;
+    const control = el.matches('input,option,select') ? el : $('input,option,select', el);
+    if (control) control.disabled = !live;
+  });
+  const lookupAll = $('input[name="record_type"][value="ALL"]');
+  const lookupA = $('input[name="record_type"][value="A"]');
+  const lookupSoa = $('input[name="record_type"][value="SOA"]');
+  if (live && lookupAll?.checked && lookupA) lookupA.checked = true;
+  if (!live && lookupSoa?.checked && lookupAll) lookupAll.checked = true;
+  const compareSelect = $('#compare-type');
+  if (compareSelect) {
+    if (live && compareSelect.value === 'ALL') compareSelect.value = 'A';
+    if (!live && compareSelect.value === 'SOA') compareSelect.value = 'A';
+  }
+  const historyStatusSelect = $('#history-status');
+  if (live && historyStatusSelect) historyStatusSelect.value = 'all';
+  $$('[data-mode-note]').forEach(node=>{node.textContent=live ? 'Live API mode queries one record type per request via the configured Flask service.' : 'Demonstration data. No live DNS queries.';});
+  $('#history-mode-note span:last-child').textContent = live ? 'History is retrieved from your configured Flask API. Dates use your local time. List summaries omit status and record counts; open an entry for full details.' : 'Sample history and this session’s demo lookups. Not a saved database.';
   $('.sample-links').hidden = live;
   $('#api-endpoint').textContent = window.DNS_ATLAS_CONFIG?.apiBaseUrl ? `${window.DNS_ATLAS_CONFIG.apiBaseUrl.replace(/\/+$/,'')}/api` : 'Same origin · /api';
 }
@@ -388,7 +423,7 @@ document.addEventListener('click',event=>{
   if(target.dataset.historyIndex!=null){openHistory(Number(target.dataset.historyIndex),target);return;}
   switch(target.dataset.action){
     case 'new-lookup':newLookup();break;
-    case 'compare-domain':$('#compare-domain').value=state.lookup.domain;$('#compare-type').value=state.lookup.recordType;showView('compare',{updateHash:true,focus:true});$('#compare-form').requestSubmit();break;
+    case 'compare-domain':$('#compare-domain').value=state.lookup.domain;$('#compare-type').value=(api.mode==='live'&&state.lookup.recordType==='ALL')?'A':state.lookup.recordType;showView('compare',{updateHash:true,focus:true});$('#compare-form').requestSubmit();break;
     case 'copy-all':copyText(state.lookup.records.map(record=>`${record.name}\t${record.type}\t${recordRdata(record)}\tTTL=${record.ttl==null?'not reported':record.ttl}`).join('\n'),target);break;
     case 'retry-compare':$('#compare-form').requestSubmit();break;
     case 'retry-history':loadHistory();break;
@@ -422,6 +457,7 @@ $('#environment-form').addEventListener('submit',event=>{
     $('#lookup-home').hidden=false;$('#lookup-results').hidden=true;
     $('#compare-content').innerHTML=comparisonInitial;
     $('#history-content').innerHTML='';
+    $('#history-status').value='all';
     setError($('#domain-input'),$('#lookup-error'),'');setError($('#compare-domain'),$('#compare-error'),'');
     updateEnvironment();
     if(state.view==='history')loadHistory();

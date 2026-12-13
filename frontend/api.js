@@ -5,6 +5,13 @@ import {
 
 export { RECORD_TYPES };
 
+const LIVE_RECORD_TYPES = Object.freeze([...RECORD_TYPES, 'SOA']);
+const KNOWN_RESOLVER_NAMES = Object.freeze({
+  '1.1.1.1': 'Cloudflare DNS',
+  '8.8.8.8': 'Google Public DNS',
+  '9.9.9.9': 'Quad9 DNS',
+});
+
 /** UI-facing errors; a live failure never switches the service to demo mode. */
 export class ApiError extends Error {
   constructor(code, message, options = {}) {
@@ -19,17 +26,30 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const string = (value, fallback = '') => typeof value === 'string' ? value : typeof value === 'number' ? String(value) : fallback;
 const nonnegative = (value) => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
-const unwrap = (raw) => isObject(raw) && isObject(raw.data) && !own(raw, 'records') ? raw.data : raw;
 const schemaError = (detail) => new ApiError('invalid_response', `The API returned an unsupported response format. ${detail}`);
 const demoFlag = (raw) => raw?.isDemo === true || raw?.is_demo === true || raw?.data_source === 'demo';
+
+const unwrap = (raw) => {
+  if (!isObject(raw) || own(raw, 'records')) return raw;
+  if (isObject(raw.item)) return raw.item;
+  if (isObject(raw.data)) return raw.data;
+  return raw;
+};
+
+const isIpLiteral = (value) => {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(trimmed) || trimmed.includes(':');
+};
 
 const STATUS_ALIASES = Object.freeze({
   success: 'success', ok: 'success', noerror: 'success', completed: 'success',
   partial: 'partial', partial_success: 'partial',
-  no_records: 'no_records', nodata: 'no_records', empty: 'no_records',
+  no_records: 'no_records', no_answer: 'no_records', nodata: 'no_records', empty: 'no_records',
   nxdomain: 'nxdomain', not_found: 'nxdomain', nonexistent: 'nxdomain',
   timeout: 'timeout', timed_out: 'timeout',
   error: 'error', failed: 'error', failure: 'error', servfail: 'error', refused: 'error',
+  no_nameservers: 'error', dns_error: 'error',
   not_queried: 'not_queried', unknown: 'unknown',
 });
 
@@ -69,18 +89,29 @@ export function validateDomain(raw) {
   if (domain.length > 253) return invalid('A domain name must be no longer than 253 characters.');
   const labels = domain.split('.');
   if (labels.length < 2) return invalid('Include a domain extension, such as .com or .org.');
-  if (labels.some((label) => label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label))) {
-    return invalid('Each domain label must be 1–63 letters, numbers, or hyphens, with no hyphen at either end.');
+  if (labels.some((label) => label.length > 63 || !/^[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?$/i.test(label))) {
+    return invalid('Each domain label must be 1–63 letters, numbers, underscores, or hyphens, with no hyphen at either end.');
   }
   if (/^\d+$/.test(labels.at(-1))) return invalid('A domain extension cannot contain only numbers.');
   return { valid: true, domain, error: null };
 }
 
-function validRequest(domain, type) {
+function validRequest(domain, type, { allowAll = true, supportedTypes = RECORD_TYPES } = {}) {
   const checked = validateDomain(domain);
   if (!checked.valid) throw new ApiError('invalid_domain', checked.error);
-  const recordType = string(type).toUpperCase();
-  if (recordType !== 'ALL' && !RECORD_TYPES.includes(recordType)) throw new ApiError('invalid_record_type', 'Choose a supported DNS record type.');
+  const recordType = string(type).trim().toUpperCase();
+  if (recordType === 'ALL') {
+    if (!allowAll) {
+      throw new ApiError(
+        'invalid_record_type',
+        'Live API mode queries one record type at a time. Choose A, AAAA, MX, NS, CNAME, TXT, or SOA.',
+      );
+    }
+    return { domain: checked.domain, recordType };
+  }
+  if (!supportedTypes.includes(recordType)) {
+    throw new ApiError('invalid_record_type', 'Choose a supported DNS record type.');
+  }
   return { domain: checked.domain, recordType };
 }
 
@@ -97,7 +128,7 @@ function normalizeRecord(input, fallbackType, domain, index, defaults = {}) {
   const raw = typeof input === 'string' || typeof input === 'number' ? { value: input } : input;
   if (!isObject(raw)) throw schemaError('A record is not an object or a string.');
   const type = string(raw.type ?? raw.record_type ?? fallbackType).toUpperCase();
-  if (!RECORD_TYPES.includes(type)) throw schemaError('A returned record has no supported record type.');
+  if (!LIVE_RECORD_TYPES.includes(type)) throw schemaError('A returned record has no supported record type.');
   return {
     id: string(raw.id, `${type.toLowerCase()}-${index}`),
     type,
@@ -120,7 +151,7 @@ function extractRecords(raw, domain, recordType) {
   const grouped = {};
   for (const [rawType, entry] of Object.entries(container)) {
     const type = rawType.toUpperCase();
-    if (!RECORD_TYPES.includes(type)) continue;
+    if (!LIVE_RECORD_TYPES.includes(type)) continue;
     let values = entry;
     let defaults = {};
     if (isObject(entry)) {
@@ -134,17 +165,30 @@ function extractRecords(raw, domain, recordType) {
     if (!Array.isArray(values)) throw schemaError(`The ${type} record group must contain an array.`);
     for (const value of values) records.push(normalizeRecord(value, type, domain, records.length, defaults));
   }
-  if (Object.keys(container).length && !Object.keys(container).some((type) => RECORD_TYPES.includes(type.toUpperCase()))) {
+  if (Object.keys(container).length && !Object.keys(container).some((type) => LIVE_RECORD_TYPES.includes(type.toUpperCase()))) {
     throw schemaError('The records map contains no supported DNS record types.');
   }
   return { records, present: true, grouped };
 }
 
-function normalizeResolver(input, raw = {}) {
-  if (typeof input === 'string') return { name: input, address: string(raw.resolver_address) };
+function normalizeResolver(input, raw = {}, queryObj = null) {
+  const candidate = input ?? queryObj?.resolver;
+  const explicitAddress = string(raw.resolver_address);
+  if (typeof candidate === 'string') {
+    const trimmed = candidate.trim();
+    if (!trimmed) return { name: 'Not reported', address: explicitAddress };
+    if (isIpLiteral(trimmed)) {
+      const fallbackName = queryObj?.resolver_source === 'system' ? 'System resolver' : 'Custom resolver';
+      return {
+        name: string(raw.resolver_name, KNOWN_RESOLVER_NAMES[trimmed] || fallbackName),
+        address: explicitAddress || trimmed,
+      };
+    }
+    return { name: trimmed, address: explicitAddress };
+  }
   return {
-    name: string(input?.name ?? raw.resolver_name, 'Not reported'),
-    address: string(input?.address ?? input?.ip ?? raw.resolver_address),
+    name: string(candidate?.name ?? raw.resolver_name, 'Not reported'),
+    address: string(candidate?.address ?? candidate?.ip ?? raw.resolver_address),
   };
 }
 
@@ -152,17 +196,34 @@ function normalizeResolver(input, raw = {}) {
 export function normalizeLookup(input, context = {}) {
   const raw = unwrap(input);
   if (!isObject(raw)) throw schemaError('Expected a lookup object.');
-  const domain = string(raw.domain ?? raw.query, context.domain || '');
-  const recordType = string(raw.recordType ?? raw.record_type, context.recordType || 'ALL').toUpperCase();
+  const queryObj = isObject(raw.query) ? raw.query : null;
+  const domain = string(
+    raw.domain ?? queryObj?.domain ?? (typeof raw.query === 'string' ? raw.query : undefined),
+    context.domain || '',
+  );
+  const recordType = string(
+    raw.recordType ?? raw.record_type ?? queryObj?.recordType ?? queryObj?.record_type,
+    context.recordType || 'ALL',
+  ).toUpperCase();
   const extracted = extractRecords(raw, domain, recordType);
   let status = statusOf(raw);
+  const errorCode = isObject(raw.error) ? raw.error.code : raw.error_code;
+  if ((!status || status === 'error') && typeof errorCode === 'string') {
+    const mappedErrorStatus = normalizedStatus(errorCode);
+    if (mappedErrorStatus) status = mappedErrorStatus;
+  }
   if (!status && !extracted.present) throw schemaError('Neither a query status nor records were returned.');
   if (!status) status = extracted.records.length ? 'success' : 'no_records';
   if (status === 'success' && !extracted.present) throw schemaError('A successful query omitted its records field.');
   if (status === 'unknown' || status === 'not_queried') throw schemaError('The lookup has no final query status.');
   const explicit = raw.recordStatus ?? raw.record_status ?? raw.type_statuses ?? {};
   if (!isObject(explicit)) throw schemaError('Per-record status must be a map.');
-  const reported = Object.fromEntries(RECORD_TYPES.map((type) => {
+  const trackedTypes = [...new Set([
+    ...RECORD_TYPES,
+    ...(LIVE_RECORD_TYPES.includes(recordType) ? [recordType] : []),
+    ...extracted.records.map((record) => record.type),
+  ])];
+  const reported = Object.fromEntries(trackedTypes.map((type) => {
     const entry = explicit[type] ?? explicit[type.toLowerCase()] ?? extracted.grouped[type];
     const supplied = typeof entry === 'string' ? normalizedStatus(entry) : isObject(entry) ? statusOf(entry) : null;
     if (typeof entry === 'string' && !supplied) throw schemaError(`Unknown ${type} record status.`);
@@ -177,7 +238,7 @@ export function normalizeLookup(input, context = {}) {
   }
   if (status === 'success' && !extracted.records.length) status = 'no_records';
   if (status === 'no_records' && extracted.records.length) throw schemaError('The response reports no records but includes record values.');
-  const recordStatus = Object.fromEntries(RECORD_TYPES.map((type) => {
+  const recordStatus = Object.fromEntries(trackedTypes.map((type) => {
     const { entry, status: supplied } = reported[type];
     let state = supplied;
     if (state === 'success' && !extracted.records.some((record) => record.type === type)) state = 'no_records';
@@ -190,18 +251,22 @@ export function normalizeLookup(input, context = {}) {
     }
     return [type, { status: state, ...(isObject(entry) && entry.message ? { message: string(entry.message) } : {}) }];
   }));
+  const rawId = raw.id ?? raw.query_id ?? raw.history_id;
   return {
-    id: raw.id == null && raw.query_id == null ? null : string(raw.id ?? raw.query_id),
+    id: rawId == null ? null : string(rawId),
+    historyId: raw.history_id == null ? null : string(raw.history_id),
     domain, recordType, status,
     durationMs: nonnegative(raw.durationMs ?? raw.duration_ms ?? raw.response_time_ms ?? raw.query_time_ms ?? raw.elapsed_ms),
-    resolver: normalizeResolver(raw.resolver, raw),
+    resolver: normalizeResolver(raw.resolver, raw, queryObj),
     queriedAt: string(raw.queriedAt ?? raw.queried_at ?? raw.timestamp ?? raw.created_at) || null,
     records: extracted.records,
     recordStatus,
+    analysis: isObject(raw.analysis) ? raw.analysis : null,
+    error: isObject(raw.error) ? raw.error : null,
     // A server that explicitly identifies fixture data must never look live.
     // This label does not change the selected mode or trigger a mock fallback.
     isDemo: context.isDemo === true || demoFlag(raw) || demoFlag(input),
-    message: string(raw.message ?? raw.error?.message ?? (typeof raw.error === 'string' ? raw.error : '')),
+    message: string((raw.message ?? raw.error?.message ?? (typeof raw.error === 'string' ? raw.error : '')) || raw.analysis?.summary),
   };
 }
 
@@ -211,8 +276,12 @@ export function normalizeCompare(input, context = {}) {
   if (!isObject(raw)) throw schemaError('Expected a comparison object.');
   const entries = raw.results ?? raw.resolvers ?? raw.comparisons;
   if (!Array.isArray(entries)) throw schemaError('A comparison must include a results array.');
-  const domain = string(raw.domain, context.domain || '');
-  const recordType = string(raw.recordType ?? raw.record_type, context.recordType || 'A').toUpperCase();
+  const queryObj = isObject(raw.query) ? raw.query : null;
+  const domain = string(raw.domain ?? queryObj?.domain, context.domain || '');
+  const recordType = string(
+    raw.recordType ?? raw.record_type ?? queryObj?.recordType ?? queryObj?.record_type,
+    context.recordType || 'A',
+  ).toUpperCase();
   const results = entries.map((entry, index) => {
     if (!isObject(entry)) throw schemaError('Each resolver result must be an object.');
     const lookup = normalizeLookup(entry, { domain, recordType, isDemo: context.isDemo });
@@ -228,23 +297,25 @@ export function normalizeCompare(input, context = {}) {
   return {
     domain, recordType,
     queriedAt: string(raw.queriedAt ?? raw.queried_at ?? raw.timestamp) || null,
-    isDemo: context.isDemo === true || demoFlag(raw) || demoFlag(input), results,
+    isDemo: context.isDemo === true || demoFlag(raw) || demoFlag(input),
+    summary: isObject(raw.summary) ? raw.summary : null,
+    results,
   };
 }
 
-/** Missing counts/times stay null; a historical query must provide its real ID. */
+/** Missing counts/times/statuses stay null or unknown; a historical query must provide its real ID. */
 export function normalizeHistory(input, context = {}) {
   const raw = unwrap(input);
   const entries = Array.isArray(raw) ? raw : raw?.history ?? raw?.items ?? raw?.results;
   if (!Array.isArray(entries)) throw schemaError('Expected a history array.');
   return entries.map((entry) => {
     if (!isObject(entry) || (entry.id == null && entry.query_id == null)) throw schemaError('A history entry is missing its query ID.');
-    const status = statusOf(entry);
-    if (!status || status === 'unknown' || status === 'not_queried') throw schemaError('A history entry has no known query status.');
+    const status = statusOf(entry) ?? 'unknown';
     return {
       id: string(entry.id ?? entry.query_id),
       domain: string(entry.domain),
       recordType: string(entry.recordType ?? entry.record_type, 'ALL').toUpperCase(),
+      resolver: entry.resolver == null ? null : string(entry.resolver),
       queriedAt: string(entry.queriedAt ?? entry.queried_at ?? entry.timestamp ?? entry.created_at) || null,
       status,
       recordCount: nonnegative(entry.recordCount ?? entry.record_count ?? entry.total_records ?? (Array.isArray(entry.records) ? entry.records.length : null)),
@@ -277,6 +348,10 @@ function configuration() {
   };
 }
 
+function isStructuredDnsErrorPayload(data) {
+  return isObject(data) && isObject(data.query) && Array.isArray(data.records) && isObject(data.error);
+}
+
 class ApiService {
   constructor() {
     this.mode = configuration().mode;
@@ -287,7 +362,7 @@ class ApiService {
     this.mode = mode;
   }
 
-  async request(path, { method = 'GET', body, signal } = {}) {
+  async request(path, { method = 'GET', body, signal, acceptDnsErrorPayload = false } = {}) {
     aborted(signal);
     const config = configuration();
     const controller = new AbortController();
@@ -310,6 +385,9 @@ class ApiService {
         throw schemaError('Expected JSON; verify that the Flask API is running at the configured address.');
       }
       if (!response.ok) {
+        if (acceptDnsErrorPayload && isStructuredDnsErrorPayload(data)) {
+          return data;
+        }
         const serverMessage = string(data?.message ?? data?.error?.message ?? data?.error).slice(0, 500);
         throw new ApiError('http', serverMessage || `The API returned HTTP ${response.status}. Try again when the service is available.`, { status: response.status });
       }
@@ -325,23 +403,38 @@ class ApiService {
     }
   }
 
-  async lookup(domain, recordType = 'ALL', { signal } = {}) {
+  async lookup(domain, recordType, { signal } = {}) {
     aborted(signal);
-    const request = validRequest(domain, recordType);
     if (this.mode === 'demo') {
+      const effectiveType = recordType ?? 'ALL';
+      const request = validRequest(domain, effectiveType, { allowAll: true, supportedTypes: RECORD_TYPES });
       const result = demoLookup(request.domain, request.recordType);
       rememberDemoLookup(result);
       return result;
     }
-    const response = await this.request('/api/lookup', { method: 'POST', body: { domain: request.domain, record_type: request.recordType }, signal });
+    const effectiveType = recordType ?? 'A';
+    const request = validRequest(domain, effectiveType, { allowAll: false, supportedTypes: LIVE_RECORD_TYPES });
+    const response = await this.request('/api/lookup', {
+      method: 'POST',
+      body: { domain: request.domain, record_type: request.recordType },
+      signal,
+      acceptDnsErrorPayload: true,
+    });
     return normalizeLookup(response, request);
   }
 
   async compare(domain, recordType = 'A', { signal } = {}) {
     aborted(signal);
-    const request = validRequest(domain, recordType);
-    if (this.mode === 'demo') return demoCompare(request.domain, request.recordType);
-    const response = await this.request('/api/compare', { method: 'POST', body: { domain: request.domain, record_type: request.recordType }, signal });
+    if (this.mode === 'demo') {
+      const request = validRequest(domain, recordType, { allowAll: true, supportedTypes: RECORD_TYPES });
+      return demoCompare(request.domain, request.recordType);
+    }
+    const request = validRequest(domain, recordType, { allowAll: false, supportedTypes: LIVE_RECORD_TYPES });
+    const response = await this.request('/api/compare', {
+      method: 'POST',
+      body: { domain: request.domain, record_type: request.recordType },
+      signal,
+    });
     return normalizeCompare(response, request);
   }
 
@@ -351,7 +444,7 @@ class ApiService {
     // Query/filter in the UI until the backend's pagination and filter contract is confirmed.
     const response = await this.request('/api/history', { signal });
     const needle = String(query).trim().toLowerCase();
-    return normalizeHistory(response).filter((entry) => (!needle || entry.domain.toLowerCase().includes(needle)) && (status === 'all' || entry.status === status));
+    return normalizeHistory(response).filter((entry) => (!needle || entry.domain.toLowerCase().includes(needle)) && (status === 'all' || entry.status === 'unknown' || entry.status === status));
   }
 
   async historyDetail(id, { signal } = {}) {
