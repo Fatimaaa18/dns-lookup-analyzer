@@ -5,8 +5,8 @@ This document describes the implemented modular architecture for the **DNS Looku
 ## High-Level Flow
 
 ```text
-Browser (frontend/: index.html + script.js + api.js)
-   │  HTTP / JSON (same-origin or configured apiBaseUrl)
+Browser (frontend/: Demonstration mode [default] via fixtures.js | Live API mode via api.js)
+   │  Live API mode only: HTTP / JSON (configured apiBaseUrl, or same-origin when empty)
    ▼
 Flask App Factory (backend/app.py -> create_app())
    ├──► GET / and static files (frontend/)
